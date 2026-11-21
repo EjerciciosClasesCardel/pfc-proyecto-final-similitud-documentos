@@ -1,0 +1,5 @@
+package proyecto
+
+object Benchmark {
+
+}
