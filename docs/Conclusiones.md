@@ -1,16 +1,15 @@
 # Conclusiones
 
-Reemplace el contenido de este archivo por las conclusiones de su equipo.
+Durante el desarrollo del proyecto se aprendió que detectar similitudes entre documentos requiere varios procesos, 
+como normalizar textos, generar fragmentos y calcular su similitud mediante Jaccard. También descubrimos que no basta 
+que el programa funcione, sino que debemos comprobar que sus funciones produzcan resultados correctos y analizar su 
+eficiencia
 
-Lo que se espera aquí no es un resumen de lo que ya dicen los otros tres
-informes. Son las cosas que el equipo aprendió haciendo el proyecto y que no
-estaban en el enunciado:
+Si volviéramos a comenzar, organizaríamos mejor las pruebas desde el inicio y evaluaríamos antes las diferentes 
+soluciones. Esto nos permitiría identificar errores más fácilmente y comparar el rendimiento de los algoritmos con mayor
+precisión.
 
-- Qué resultó distinto de lo que esperaban antes de medir.
-- Qué decisión de diseño cambiarían si volvieran a empezar.
-- Dónde está, a su juicio, el límite de esta solución: con qué tamaño de corpus
-  dejaría de servir, y qué habría que cambiar para pasar de ahí.
-- Qué quedó sin resolver.
-
-Dos o tres párrafos bastan. Una conclusión que vale es la que alguien que no
-hizo el proyecto puede leer y aprender algo.
+Finalmente, comprendimos que el rendimiento depende tanto del algoritmo usado como de la cantidad de documentos. Aunque 
+realizamos pruebas con corpus de hasta 400 documentos, todavía desconocemos el límite real de nuestra solución. Quedó 
+pendiente evaluar conjuntos más grandes, optimizar algunas operaciones y aclarar las diferencias encontradas en las 
+mediciones 

@@ -17,7 +17,7 @@ vez y no se vuelve a subdividir. Por eso esta etapa no puede usar más de dos n�
 
 **Paralelismo de tareas (dividir y vencer):**
 
-- `similitudesPar` trabaja sobre el vector de parejas. Si quedan menos de `corte` parejas, las compara de forma
+- `similitudesPar` trabaja sobre el vector de parejas. Si quedan como máximo `corte` parejas, las compara de forma
   secuencial. Si no, parte el vector en dos mitades, resuelve las dos con `parallel` y concatena, de modo que el orden
   de las mediciones es el de las parejas de entrada. El trabajo es proporcional al número de parejas; la profundidad es
   la de resolver secuencialmente un bloque de `corte` parejas más el coste de los niveles de partición. Es la etapa que
@@ -163,7 +163,8 @@ n = 100.
 
 ### 5. ¿Se acumulan las dos ganancias?
 
-No se acumulan. Con n = 400, pasar de la solución directa secuencial (4889,5 ms) a la solución con índice paralela
+Las dos técnicas mejoran el rendimiento cuando se usan juntas, pero sus beneficios no se multiplican directamente. 
+Con n = 400, pasar de la solución directa secuencial (4889,5 ms) a la solución con índice paralela
 (1120,7 ms) da 4,4 veces, mientras que el producto de las dos ganancias individuales sería 3,6 x 2,3 = 8,3 veces.
 Además, sobre la solución con índice el paralelismo solo mejora de 1370,8 ms a 1120,7 ms (1,2 veces), frente a las 2,3
 veces que aportaba sobre la solución directa. Aun así, la solución con índice paralela es claramente mejor que la
@@ -196,8 +197,8 @@ esa limitación, el modelo predice 1,5 veces con 4 núcleos y 1,6 veces con infi
 
 **(b) A partir de la aceleración medida de punta a punta.** La solución con índice secuencial tardó 1372,4 ms y la
 paralela 1132,8 ms: `S = 1,21` veces con `P = 4`. Despejando, `f = (1/S - 1/P) / (1 - 1/P) ≈ 0,77`. Es decir, en la
-práctica alrededor del 77% del tiempo se comporta como no repartido, mucho más que el 30% de la estimación (a). Con ese
-valor el techo sería `1/0,77 ≈ 1,3` veces. Esta fracción efectiva reúne todo lo que la ley de Amdahl no separa: las
+práctica alrededor del 77% del tiempo se comporta como no repartido, diferente del `7,4%`de la estimación idealizada del apartado 
+(a). Con ese valor el techo sería `1/0,77 ≈ 1,3` veces. Esta fracción efectiva reúne todo lo que la ley de Amdahl no separa: las
 partes no paralelizadas, las etapas limitadas a dos tareas, el costo de crear y esperar tareas y los efectos de memoria.
 
 **Hallazgo abierto.** Las etapas de la tabla 7 suman 861,5 ms, mientras que la ejecución completa de `detectarConIndice`
