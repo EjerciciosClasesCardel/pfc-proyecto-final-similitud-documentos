@@ -453,7 +453,7 @@ class SimilitudTest extends AnyFunSuite {
       Vector("c","d") -> Set(0,1)
     )
     assert(parejasCandidatas(idx) == Vector(
-      (0,2),
+      (0,1),
       (1,3)
     ))
   }
