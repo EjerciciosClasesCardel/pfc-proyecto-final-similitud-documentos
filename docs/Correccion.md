@@ -4,7 +4,7 @@ Asignatura de Fundamentos de Programación Funcional y Concurrente.
 
 ## Argumentar la corrección 
 
-Sea $f : A \to B$ la especificación de una función y $P_f$ el programa en Scala que la 
+Sea $f: A \to B$ la especificación de una función y $P_f$ el programa en Scala que la 
 implementa. Se demuestra que $P_f$ es correcto probando
 
 $$\forall a \in A : P_f(a) == f(a)$$
@@ -112,11 +112,11 @@ Por inducción, $\forall t \ge 0 : P_f(ts, k) == f(ts, k)$. $\blacksquare$
 
 Si $t \ge k$, `fragmentos` devuelve exactamente $t - k + 1$ fragmentos, y ninguno si $t < k$.
 La huella $H_k(d)$ es el conjunto de esos fragmentos, y pasar una secuencia a conjunto no 
-puede aumentar su tamaño. Por lo tanto
+puede aumentar su tamaño. Por lo tanto:
 
 $$\lvert H_k(d) \rvert \le t - k + 1$$
 
-con igualdad si y solo si el documento no repite ningún fragmento, porque cada repetición 
+Con igualdad si y solo si el documento no repite ningún fragmento, porque cada repetición 
 quita exactamente un elemento al conjunto. 
 
 ## `jaccard`
@@ -140,7 +140,7 @@ El programa no es recursivo, así que se sigue por sustitución.
 Por lo tanto $\text{jaccard}(A, B) == f(A, B)$. $\blacksquare$
 
 **Propiedades.** Como $A \cap B \subseteq A \cup B$, se tiene $0 \le f(A, B) \le 1$. Vale 1
-cuando $A = B \neq \emptyset$ y vale 0 cuando $A \cap B = \emptyset$. Además
+cuando $A = B \neq \emptyset$ y vale 0 cuando $A \cap B = \emptyset$. Además,
 $f(A, B) = f(B, A)$, porque la intersección y la unión son conmutativas.
 
 ## `parejas`
@@ -183,11 +183,11 @@ Por lo tanto $\text{parejas}(n) == f(n)$. $\blacksquare$
 
 ### Especificación 
 
-Sea $idx$ un índice. El conjunto de candidatas es 
+Sea $idx$ un índice. El conjunto de candidatas es
 
 $$K(idx) = \lbrace\, (i, j) \mid i < j \ \wedge\ \exists g : i \in idx(g) \wedge j \in idx(g) \,\rbrace$$
 
-y la especificación $f(idx)$ es la secuencia de los elementos de $K(idx)$, sin repetir y en
+Y la especificación $f(idx)$ es la secuencia de los elementos de $K(idx)$, sin repetir y en
 orden lexicográfico. 
 
 ### Teorema 2: `parejasCandidatas` cumple su especificación 
@@ -237,7 +237,7 @@ Sobre las mediciones se define el orden $m_1 \prec m_2$, que en el código es `v
 
 $$m_1 \prec m_2 \iff s_1 > s_2 \ \vee\ \big( s_1 = s_2 \wedge ( i_1 < i_2 \vee ( i_1 = i_2 \wedge j_1 < j_2 ) ) \big)$$
 
-donde $m_1 = (i_1, j_1, s_1)$ y $m_2 = (i_2, j_2, s_2)$. La especificación $f(ss, \tau, p)$ es:
+Donde $m_1 = (i_1, j_1, s_1)$ y $m_2 = (i_2, j_2, s_2)$. La especificación $f(ss, \tau, p)$ es:
 tomar las mediciones de $ss$ con $s \ge \tau$, ordenarlas según $\prec$ y dejar las primeras $p$.
 
 ### Lema 1: $\prec$ es un orden total estricto 
@@ -394,7 +394,7 @@ Por lo tanto $P_{\text{huella}}(d, k) == H_k(d)$. $\blacksquare$
 
 $$\lvert H_k(d) \rvert \le N$$
 
-con igualdad si y solo si el documento no repite ningún fragmento. Se escribe $N$ con el máximo porque, para $t < k$, $t - k + 1$ puede ser negativo y una cantidad de elementos no lo es.
+Con igualdad si y solo si el documento no repite ningún fragmento. Se escribe $N$ con el máximo porque, para $t < k$, $t - k + 1$ puede ser negativo y una cantidad de elementos no lo es.
 
 ### Aplicación a ejemplos
 
@@ -646,80 +646,1070 @@ Con cero o un documento no existen parejas, `parejas(n)` es vacío y el resultad
 Con otro `corte` el resultado es el mismo, como indica la sección anterior.
 
 
-## `detectarConIndice`
+
+
+
+
+
+
+
+
+
+## `detectarDirecto`
 
 ### Especificación
 
-Sea $c = \langle d_0,d_1,\dots,d_{n-1}\rangle$ un corpus de $n$ documentos y sea $H_i = H_k(d_i)$ la huella del 
-documento $i$, formado por fragmentos de $k$ palabras consecutivas 
+Sea $c = \langle d_0, d_1,\dots,d_{n - 1}\rangle$ un corpus de $n$ documentos y sea $H_i = H_k(d_i)$ la
+huella del documento $i$, formada por fragmentos de $k$ palabras consecutivas.
 
-Como tal debe calcular la similitud de todas las parejas de documentos y seleccionar aquellas que cumplen el umbral 
-establecido el número total de parejas es: $N = \frac{n(n-1)}{2}$ 
+- $c$: Corpus o secuencia ordenada de documentos
+- $d_i$: Documento ubicado en la posición $i$ del corpus
+- $n$: Número total de documentos o de huellas del corpus
+- $k$: Número de palabras consecutivas que conforman un fragmento
+- $H_k(d_i)$: Huella del documento $d_i$ para un tamaño de fragmento $k$
+- $H_i$: Abreviación de $H_k(d_i)$
+
+La función debe calcular la similitud de todas las parejas de documentos y seleccionar aquellas que alcanzan 
+o superan el umbral establecido. 
+
+El número total de parejas es: $N = \frac{n(n - 1)}{2}$
 
 La similitud entre dos documentos se calcula mediante el índice de Jaccard:
-$J(H_i,H_j) = \frac{|H_i\cap H_j|}{|H_i\cup H_j|}$ 
 
-Sea $M$ la secuencia de mediciones: $M = \langle(i,j,J(H_i,H_j))\mid 0\le i<j<n\rangle$, siendo su especificación:
-$f(c,k,\tau,p)=ranking(M,\tau,p)$ donde se desea demostrar $P_{\text{detectarDirecto}}(c,k,\tau,p) = f(c,k,\tau,p)$
+$
+J(A, B)=
+\begin{cases}
+\dfrac{|A\cap B|}{|A\cup B|}, & A\cup B\neq\emptyset \\
+0, & A\cup B = \emptyset
+\end{cases}
+$
 
-### Demostración 
+- $A, B$: Huellas que se comparan 
+- $J(A, B)$: Índice de similitud de Jaccard entre dos huellas
 
-La implementación usa las funciones `huella`, `parejas`, `similitudes` y `ranking`, el programa ejecuta
+- Sea $M$ la secuencia de mediciones: $M = \langle(i, j, J(H_i, H_j))\mid 0\leq i < j < n\rangle$
+- La especificación de la función es: $f(c, k, \tau, p) = ranking(M, \tau, p)$
+- Precondiciones: $k\geq1$, $0\leq\tau\leq1$ y $p\geq1$.
+- Se desea demostrar: $P_{\text{detectarDirecto}}(c, k, \tau, p) = f(c, k, \tau, p)$
 
-``` Scala
+- $i, j$: Posiciones de los documentos que conforman una pareja
+- $\tau$: Umbral mínimo de similitud
+- $p$: Número máximo de resultados que se conserva en el `ranking`
+- $f$: Especificación matemática de una función
+- $P_{\text{detectarDirecto}}$: Implementación de la solución directa
+- $\geq$: El primer valor es mayor o igual que el segundo
+
+### Demostración
+
+La función no presenta recursión directa, por lo que su correctitud se demuestra mediante composición de funciones 
+y sustitución
+
+```scala
 val hs = huellas(c, k)
 ranking(similitudes(hs, parejas(hs.length)), umbral, p)
 ```
 
 #### Paso 1: Cálculo de las huellas
 
-Por la demostración de `huellas`, se obtienen una huella por cada documento del corpus, conservando su 
-posición original: $hs = \langle H_0,H_1,\dots,H_{n-1}\rangle$
-Por tanto, $hs.length=n$
+Por la demostración de `huellas`, se obtiene una huella por cada documento del corpus, conservando su 
+posición original: $hs = \langle H_0, H_1, \dots,H_{n - 1}\rangle$. Por lo tanto: $hs.length = n$
 
-#### Paso 2: Generación de parejas 
+#### Paso 2: Generación de parejas
 
-La función `parejas(n)` genera todas las combinaciones válidas $(i, j)$ con $i < j$.
+La función `parejas(n)` genera todas las combinaciones válidas $(i, j)$ con $i < j$. Por su demostración
+de correctitud, no omite ninguna pareja, no genera parejas repetidas y conserva el orden ascendente según los
+índices de cada pareja $P = \langle(i, j)\mid 0\leq i < j < n\rangle$
 
-Por su demostración de corrección no omite ninguna pareja, no genera repetidas y conserva el orden lexicográfico,
-el número de parejas es: $\sum_{i=0}^{n-1}(n-1-i) = \frac{n(n-1)}{2}$
+El número de parejas es: $\sum_{i = 0}^{n - 1}(n - 1 - i) = \frac{n(n - 1)}{2}$
 
-#### Paso 3: Cálculo de similitudes
+- $\sum$: Suma de una secuencia de valores
+
+#### Paso 3: Cálculo de similitudes 
 
 La función `similitudes` recibe las huellas y las parejas generadas. Para cada pareja $(i, j)$ devuelve:
-$(i,j,J(H_i,H_j))$, por la demostración de `similitudes`, la secuencia resultante contiene exactamente las mediciones 
-de $M$
+$(i, j, J(H_i, H_j))$
+
+Por la demostración de `similitudes`, la secuencia resultante contiene exactamente las 
+mediciones $M$: $similitudes(hs,P) = M$
 
 #### Paso 4: Aplicación de ranking
 
-La función `ranking` realizar tres operaciones:
-1. Conserva las mediciones cuya similitud es mayot o igual al umbral $\tau$
+La función `ranking` realiza tres operaciones:
+
+1. Conserva las mediciones cuya similitud es mayor o igual al umbral $\tau$
 2. Ordena las mediciones de mayor a menor similitud, resolviendo los empates por posición
 3. Selecciona las primeras $p$ mediciones
 
-Por el Teorema 5 de `ranking` estas operaciones cumplen su especificación, entonces 
-$P_{\text{detectarDirecto}}(c,k,\tau,p) = ranking(M,\tau,p) = f(c,k,\tau,p)$, por lo tanto, `detectarDirecto` cumple 
-su especificación.
+Por el teorema de correctitud de `ranking`, estas operaciones cumplen su especificación. Entonces:
 
-#### Caso límite
+$
+\begin{aligned}
+P_{\text{detectarDirecto}}(c, k, \tau, p)
+& = ranking(M, \tau, p)\\
+& = f(c, k, \tau, p)
+\end{aligned}
+$
 
-- Si el corpus está vacío, no existe parejas y el resultado es `Vector()`
-- Si el corpus contiene un solo documento, tampococ existen parejas
-- Si $p = 0$, el resultado es vacío
-- Si ninguna similitud alcanza el umbral
+Por lo tanto, `detectarDirecto` cumple su especificación.
 
+### Casos límite
 
-``` Scala
+- Si $n = 0$, no existen parejas y el resultado es `Vector()`
+- Si $n = 1$, tampoco existen parejas
+- Como caso adicional: si $p = 0$, la implementación devuelve un vector vacío
+- Si ninguna similitud alcanza el umbral, el resultado es vacío
+
+### Ejemplo
+
+Sean los documentos:
+
+$d_0 = \langle a, b, c\rangle$
+$d_1 = \langle a, b, d\rangle$
+$d_2 = \langle x, y, z\rangle$
+
+Con $k = 2$, $p = 5$ y $\tau = 0.3$
+
+Las huellas son:
+
+$H_0 = \{(a, b), (b, c)\}$
+$H_1 = \{(a, b), (b, d)\}$
+$H_2 = \{(x, y),( y, z)\}$
+
+El resultado esperado es:
+
+```scala
+Vector((0, 1, 1.0 / 3.0))
 ```
 
-``` Scala
+## `detectarConIndice`
+
+### Especificación 
+
+Sea $c = \langle d_0, d_1, \dots, d_{n - 1}\rangle$ un corpus de $n$ documentos y sea $H_i = H_k(d_i)$ la 
+huella correspondiente al documento $i$. 
+
+El índice invertido se define como: $I(g) = \{i\mid g\in H_i\}$
+
+Sea $C$ el conjunto de parejas candidatas: $C = \{(i ,j)\mid 0\leq i < j < n\land \exists g:\{i, j\}\subseteq I(g)\}$
+
+- $\subseteq$: Todos los elementos de un conjunto pertenecen a otro
+
+A diferencia de `detectarDirecto`, esta función únicamente calcula las similitudes de las parejas que comparten al 
+menos un fragmento
+
+Sea $P_C$ el vector ordenado de parejas candidatas y sea $M_C$ la secuencia de mediciones:
+$M_C = \langle(i, j, J(H_i, H_j))\mid(i, j)\in P_C\rangle$
+
+- $M_C$: Secuencia de mediciones de las parejas candidatas
+- $M$: Secuencia de mediciones de todas las parejas
+
+- La especificación es: $f(c, k, \tau, p) = ranking(M_C, \tau, p)$
+- Precondiciones: $k\geq1$, $0\leq\tau\leq1$ y $p\geq1$.
+- Se desea demostrar: $P_{\text{detectarConIndice}}(c, k, \tau, p)=f(c, k, \tau, p)$
+
+- $P_{\text{detectarConIndice}}$: Implementación de la solución con índice invertido
+
+### Demostración
+
+La correctitud se demuestra mediante composición de funciones y teoría de conjuntos. La implementación es:
+
+```scala
+val hs = huellas(c, k)
+ranking(similitudes(hs, parejasCandidatas(indiceInvertido(hs))), umbral, p)
 ```
 
-``` Scala
+#### Paso 1: Cálculo de huellas 
+
+Por la demostración de `huellas`: $hs = \langle H_0, H_1, \dots,H_{n - 1}\rangle$
+
+#### Paso 2: Construcción del índice invertido
+
+Por la correctitud de `indiceInvertido`, cada fragmento queda asociado a los documentos que lo contienen:
+$indiceInvertido(hs) = I$
+
+Donde: $I(g) = \{i\mid g\in H_i\}$
+
+- $I$: Índice invertido
+- $I(g)$: Conjunto de posiciones de los documentos que contienen el fragmento $g$
+- $g$: Fragmento de palabras consecutivas
+
+#### Paso 3: Generación de parejas candidatas
+
+Por la demostración de `parejasCandidatas`, una pareja es candidata si y solo si sus huellas comparten al menos un 
+fragmento $\forall (i, j), \ 0\leq i < j < n: (i, j)\in C\iff H_i\cap H_j\neq\emptyset$
+
+- $\forall$: Para todo elemento
+- $\cap$: Obtiene los elementos comunes de dos conjuntos
+- $\emptyset$: Conjunto que no contiene elementos
+- $\iff$: Una condición se cumple si y solo si se cumple la otra
+- $\neq$: Dos valores son diferentes
+
+Por lo tanto: $parejasCandidatas(I) = P_C$
+
+- $C$: Conjuntos de parejas candidatas
+- $P_C$: Vector ordenado de parejas candidatas
+
+#### Paso 4: Cálculo de similitudes
+
+Por la correctitud de `similitudes`, se obtiene: $similitudes(hs, P_C) = M_C$
+
+#### Paso 5: Aplicación de ranking
+
+Por la correctitud de `ranking`:
+
+$
+\begin{aligned}
+P_{\text{detectarConIndice}}(c, k, \tau, p)
+& = ranking(M_C, \tau, p)\\
+& = f(c, k, \tau, p)
+\end{aligned}
+$
+
+Por lo tanto, `detectarConIndice` cumple su especificación.
+
+### Teorema: Equivalencia entre la solución directa y la solución con índice
+
+Se desea demostrar que para todo umbral $\tau > 0$: $detectarDirecto(c,k,\tau,p) = detectarConIndice(c,k,\tau,p)$
+
+#### Demostración
+
+Supóngase que una pareja $(i, j)$ no pertenece al conjunto de parejas candidatas $(i, j)\notin C$
+
+- Por definición de parejas candidatas: $H_i\cap H_j = \emptyset$
+- En consecuencia: $|H_i\cap H_j| = 0$
+- Si la unión de las huellas no es vacía: $J(H_i, H_j) = \frac{0}{|H_i\cup H_j|} = 0$
+- Si ambas huellas son vacías, la definición de Jaccard establece igualmente: $J(\emptyset, \emptyset) = 0$
+
+Por lo tanto: $(i, j)\notin C\implies J(H_i, H_j) = 0$
+
+- $\implies$: Una condición implica a la otra
+- $\notin$: Un elemento no pertenece a un conjunto
+
+Como $\tau > 0$, estas parejas no cumplen la condición $J(H_i, H_j)\geq\tau$
+De esta forma, todas las parejas descartadas por el índice también son descartadas por el `ranking` en la solución 
+directa
+
+Como ambas soluciones conservan las mismas mediciones después de aplicar el umbral, y por el Teorema 5 el resultado 
+de `ranking` no depende del orden de llegada de las mediciones, ambas producen el mismo ranking
+
+Por lo tanto: $ranking(M, \tau, p) = ranking(M_C, \tau, p)$
+
+Se concluye que $\boxed{detectarDirecto(c, k, \tau, p) = detectarConIndice(c, k, \tau, p)}$
+
+Para todo $\tau > 0$
+
+### Observación
+
+Cuando $\tau = 0$, la equivalencia no está garantizada, debido a que `detectarDirecto` puede conservar parejas 
+con similitud cero que `detectarConIndice` no considera
+
+### Caso límite
+
+- Si el corpus está vacío, el índice invertido es vacío
+- Si ninguna huella comparte fragmentos con otra, no existen parejas candidatas
+- Como caso adicional: Si $p = 0$, el ranking es vacío
+- Si ninguna pareja candidata alcanza el umbral, el resultado es vacío
+
+### Aplicación a un ejemplo
+
+Sean las huellas:
+
+$H_0 = \{(a, b), (b, c)\}$
+$H_1 = \{(a, b), (b, d)\}$
+$H_2 = \{(x, y), (y, z)\}$
+
+El índice invertido es:
+
+| Fragmento | Documentos |
+|-----------|------------|
+| $(a,b)$   | $\{0,1\}$  |
+| $(b,c)$   | $\{0\}$    |
+| $(b,d)$   | $\{1\}$    |
+| $(x,y)$   | $\{2\}$    |
+| $(y,z)$   | $\{2\}$    |
+
+La única pareja candidata es: $C = \{(0, 1)\}$
+
+Su similitud es: $J(H_0, H_1) = \frac{1}{3}$
+
+Para $\tau = 0.3$ y $p = 5$, el resultado esperado es:
+
+```scala
+Vector((0, 1, 1.0 / 3.0))
 ```
 
-``` Scala
+La solución directa realiza tres comparaciones, mientras que la solución con índice realiza una comparación
+
+## `similitudesPar`
+
+### Especificación
+
+Sea $hs = \langle H_0, H_1, \dots, H_{n - 1}\rangle$ un vector de huellas y sea:
+$ps = \langle(i_0, j_0), (i_1, j_1), \dots,(i_{m - 1}, j_{m - 1})\rangle$, una secuencia de $m$ parejas válidas.
+
+Cada pareja cumple $0\leq i_r < j_r < n$, para $0\leq r < m$. El parámetro `corte` es un entero 
+
+- `corte`: Parámetro que determina cuándo se deja de dividir el problema
+
+La función `similitudesPar` debe calcular las similitudes de las parejas usando paralelismo de tareas mediante 
+la estrategia de dividir y vencer, conservando el orden original.
+
+Su especificación es: $f(hs, ps, corte)= \langle(i_r, j_r, J(H_{i_r}, H_{j_r}))\rangle_{r = 0}^{m - 1}$
+Las mediciones conservan el mismo orden de $ps$
+
+- $(i_r, j_r)$: Pareja de documentos ubicada en la posición $r$ de $ps$
+- $H_{i_r}$: Huella del primer documento de la pareja
+- $H_{j_r}$: Huella del segundo documento de la pareja
+- $ps$: Vector de parejas de documentos que se deben comparar
+
+Se desea demostrar: $similitudesPar(hs, ps, corte) = similitudes(hs, ps)$ 
+
+### Implementación
+
+```scala
+def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja],
+                   corte: Int): Vector[Medicion] = {
+  if (ps.length <= corte || ps.length <= 1) {
+    similitudes(hs, ps)
+  } else {
+    val (izq, der) = ps.splitAt(ps.length / 2)
+
+    val (mIzq, mDer) = parallel(
+      similitudesPar(hs, izq, corte),
+      similitudesPar(hs, der, corte))
+
+    mIzq ++ mDer
+  }
+}
 ```
 
-``` Scala
+### Demostración por inducción fuerte
+
+Sea $m = |ps|$, donde $m$ representa el número de parejas
+
+#### Caso base
+
+Si $m\leq corte$ o $m\leq1$, la función ejecuta directamente la versión secuencial
+$P_{\text{similitudesPar}}(hs, ps, corte) = similitudes(hs, ps)$
+
+- $P_{\text{similitudesPar}}$: Implementación de cálculo paralelo de similitudes
+
+Por la demostración de `similitudes`, el resultado cumple la especificación
+
+#### Hipótesis de inducción (HI)
+
+Se supone que la función `similitudesPar` es correcta para todos los vectores de parejas de longitud menor
+que $m$
+
+$\forall q: |q|<m\implies similitudesPar(hs,q,corte)=similitudes(hs,q)$
+
+- $q$: Vector de parejas de menor longitud usado en la hipótesis de inducción
+
+#### Paso inductivo
+
+Supóngase que $m > corte$ y $m >1$. La función divide el vector de parejas en dos partes $ps = izq\mathbin{++}der$
+
+Donde:
+$|izq| = \left\lfloor\frac{m}{2}\right\rfloor$
+$|der| = m - \left\lfloor\frac{m}{2}\right\rfloor$
+
+- $\lfloor x\rfloor$: Mayor entero menor o igual a $x$ (función piso)
+
+Como ambas partes tienen una longitud menor que $m$, se puede aplicar la hipótesis de inducción 
+
+$mIzq = similitudes(hs, izq)$
+$mDer = similitudes(hs,der)$
+
+- `hs`: Vector de huellas del corpus
+- `izq`: Segmento izquierdo de un vector
+- `der`: Segmento derecho de un vector
+- $mIzq$: Vector de mediciones obtenido de la mitad izquierda
+- $mDer$: Vector de mediciones obtenidas de la mitad derecha
+
+La función `similitudes` usa `map`. Por la propiedad de distribución de `map` sobre la concatenación:
+$map(f, A\mathbin{++}B) = map(f, A)\mathbin{++}map(f, B)$
+
+- `map`: Aplica una función $s$ cada elemento de una colección
+- `++`: Concatena vectores o realiza la unión de conjunto, dependiendo del tipo de coleción
+
+Por tanto:
+
+$
+\begin{aligned}
+P_{\text{similitudesPar}}(hs, ps, corte)
+& = mIzq\mathbin{++}mDer\\
+& = similitudes(hs, izq)\mathbin{++}similitudes(hs, der)\\
+& = similitudes(hs, izq\mathbin{++}der)\\
+& = similitudes(hs, ps)
+\end{aligned}
+$
+
+- $P_{\text{similitudesPar}}$: Implementación del cálculo paralelo de similitudes 
+
+A partir del caso base y del paso inductivo, se concluye que `similitudesPar` cumple su especificación 
+
+### Terminación
+ 
+Cada llamada recursiva divide el vector en dos partes de menor tamaño. 
+Para $m > 1$:
+
+$0 < |izq| < m$
+$0 < |der| < m$
+
+- $m$: Número de parejas contenidas en el vector `ps`
+
+Por lo tanto, después de un número finito de llamadas se alcanza el caso base
+
+### Independencia de las tareas
+
+Las dos llamadas recursivas usan el mismo vector inmutable de huellas, pero procesan diferentes segmentos del vector 
+de parejas. No existe modificación de estado compartido ni dependencias entre ambas tareas. La concatenación:
+$mIzq\mathbin{++}mDer$, conserva el orden original de las mediciones, independientemente del orden en que finalicen 
+las tareas
+
+### Casos límite
+
+- Si $ps$ es vacío, el resultado es `Vector()`
+- Si existe una sola pareja, se usa la versión secuencial
+- Si $corte\geq|ps|$, no se realizan divisiones recursivas
+- Si $corte = 0$, la condición $|ps| \leq1$ garantiza la terminación
+
+### Ejemplo
+
+Se utilizan los cuatro documentos, con $k = 3$
+
+- $d_0$: La función recursiva termina cuando llega al caso base
+- $d_1$: Toda función recursiva termina cuando llega al caso base
+- $d_2$: El paralelismo divide el trabajo en tareas independientes
+- $d_3$: El paralelismo divide el trabajo en hilos independientes
+
+Las huellas tienen los siguientes tamaños:
+
+- $|H_0| = 7$
+- $|H_1| = 7$
+- $|H_2| = 6$
+- $|H_3| = 6$
+
+Sea $ps = \langle(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)\rangle$ con $corte = 2$
+
+#### Paso 1: División del vector de parejas
+
+```mermaid
+graph TD
+    A["similitudesPar: 6 parejas"] --> B["3 parejas"]
+    A --> C["3 parejas"]
+    B --> D["1 pareja"]
+    B --> E["2 parejas"]
+    C --> F["1 pareja"]
+    C --> G["2 parejas"]
+    D --> H["similitudes"]
+    E --> I["similitudes"]
+    F --> J["similitudes"]
+    G --> K["similitudes"]
 ```
+
+La llamada inicial se divide en dos vectores de tres parejas. Cada uno se divide en un vector de una pareja y otro 
+de dos parejas. Como los tamaños son menores o iguales a `corte`, las cuatro últimas llamadas ejecutan `similitudes` 
+de forma secuencial
+
+#### Paso 2: Cálculo de las similitudes
+
+| Pareja  | Intersección | Unión | Jaccard      |
+|---------|-------------:|------:|--------------|
+| `(0,1)` |            6 |     8 | $6/8 = 0.75$ |
+| `(0,2)` |            0 |    13 | $0/13 = 0$   |
+| `(0,3)` |            0 |    13 | $0/13 = 0$   |
+| `(1,2)` |            0 |    13 | $0/13 = 0$   |
+| `(1,3)` |            0 |    13 | $0/13 = 0$   |
+| `(2,3)` |            4 |     8 | $4/8 = 0.5$  |
+
+#### Paso 3: Resultados de las llamadas
+
+Cada fila representa una llamada a `similitudesPar`, usando el mismo vector de huellas `hs` y el mismo valor 
+de `corte` 
+
+| Llamada       | Parejas                               | Operación                | Resultado esperado                                                     |
+|---------------|---------------------------------------|--------------------------|------------------------------------------------------------------------|
+| Inicial       | `(0,1),(0,2),(0,3),(1,2),(1,3),(2,3)` | División y concatenación | `Vector((0,1,0.75),(0,2,0.0),(0,3,0.0),(1,2,0.0),(1,3,0.0),(2,3,0.5))` |
+| Izquierda     | `(0,1),(0,2),(0,3)`                   | División y concatenación | `Vector((0,1,0.75),(0,2,0.0),(0,3,0.0))`                               |
+| Derecha       | `(1,2),(1,3),(2,3)`                   | División y concatenación | `Vector((1,2,0.0),(1,3,0.0),(2,3,0.5))`                                |
+| Subproblema 1 | `(0,1)`                               | Secuencial               | `Vector((0,1,0.75))`                                                   |
+| Subproblema 2 | `(0,2),(0,3)`                         | Secuencial               | `Vector((0,2,0.0),(0,3,0.0))`                                          |
+| Subproblema 3 | `(1,2)`                               | Secuencial               | `Vector((1,2,0.0))`                                                    |
+| Subproblema 4 | `(1,3),(2,3)`                         | Secuencial               | `Vector((1,3,0.0),(2,3,0.5))`                                          |
+
+#### Paso 4: Concatenación de resultados 
+
+El resultado de la mitad izquierda es:
+
+```scala
+Vector((0, 1, 0.75), (0, 2, 0.0), (0, 3, 0.0))
+```
+
+El resultado de la mitad derecha es:
+
+```scala
+Vector((1, 2, 0.0), (1, 3, 0.0), (2, 3, 0.5))
+```
+
+Al ejecutar `mIzq ++ mDer`, se obtiene:
+
+```scala
+Vector(
+  (0, 1, 0.75), 
+  (0, 2, 0.0), 
+  (0, 3, 0.0),
+  (1, 2, 0.0),
+  (1, 3, 0.0),
+  (2, 3, 0.5)
+
+)
+```
+
+Este es el mismo resultado esperado de `similitudes(hs, ps)`. Por lo tanto, se conservan las seis mediciones y 
+su orden original, independientemente del orden en que finalicen las tareas.
+
+## `fusionar`
+
+### Especificación
+
+Sean $I_1$ e $I_2$ dos índices invertidos
+
+La función `fusionar` debe construir un nuevo índice que contenga todos los fragmentos presentes en al menos 
+uno de los dos índices, realizando la unión de los conjuntos de documentos asociados a cada fragmento. Se define 
+la función auxiliar:
+
+$
+D(I, g)=
+\begin{cases}
+I(g), & g\in\operatorname{dom}(I)\\
+\emptyset, & g\notin\operatorname{dom}(I)
+\end{cases}
+$
+
+- $D(I, g)$: Función auxiliar que devuelve los documentos asociados a un fragmento o el conjunto vacío si este no existe
+
+El dominio del índice resultante es: $\operatorname{dom}(I)=\operatorname{dom}(I_1)\cup\operatorname{dom}(I_2)$
+Para cada fragmento $g$ de dicho dominio: $I(g) = D(I_1, g)\cup D(I_2, g)$
+
+- $\cup$: Reúne los elementos de dos conjuntos
+
+Se desea demostrar: $P_{\text{fusionar}}(I_1, I_2)=f(I_1, I_2)$
+
+- $P_{\text{fusionar}}$: Implementación de la fusión de índices
+
+### Implementación
+
+```scala
+def fusionar(i1: Indice, i2: Indice): Indice = {
+  def docs(idx: Indice, f: Fragmento): Set[Int] = {
+    if (idx.contains(f)) {
+      idx(f)
+    } else {
+      Set()
+    }
+  }
+
+  i2.foldLeft(i1) {
+    case (acc, (f, ds)) =>
+      acc + (f -> (docs(acc, f) ++ ds))
+  }
+}
+```
+
+- `contains`: Verifica la existencia de un elemento o una clave
+- `+`: Agrega o actualiza una asociación dentro del mapa
+- `f`: Fragmento usado como clave durante el recorrido
+- `ds`: Conjunto de posiciones de los documentos asociados a un fragmento
+- `acc`: Acumulador usado durante la fusión
+- `docs`: Función auxiliar que recupera los documentos asociados a un fragmento
+
+### Demostración mediante estado, invariante y transformación
+
+La función usa `foldLeft`, por lo que el proceso se analiza mediante el estado del acumulador
+
+- `foldLeft`: Recorre una colección transformando un acumulador
+
+#### Estado inicial
+
+El acumulador se inicializa con el primer índice: $acc_0 = I_1$ 
+
+Sea $E_r$ el mapa formado por las primeras $r$ entradas procesadas de $I_2$, según su orden de recorrido
+
+- $r$: Número de entradas procesadas del segundo índice
+- $E_r$: Mapa formado por las primeras $r$ entradas procesadas de $I_2$
+
+#### Invariante
+
+Después de procesar $r$ entradas, el acumulador contiene el índice unido con las entradas procesadas.
+$\operatorname{dom}(acc_r) = \operatorname{dom}(I_1)\cup\operatorname{dom}(E_r)$
+
+Para cada fragmento $g$: $D(acc_r, g) = D(I_1, g)\cup D(E_r, g)$
+
+#### El invariante se cumple inicialmente
+
+Cuando $r = 0$, todavía no se han procesado entradas del segundo índice $E_0 = \emptyset$
+
+- $E_0$: Mapa vacío antes de procesar las entradas
+
+Entonces: $D(acc_0, g) = D(I_1, g)\cup\emptyset=D(I_1, g)$
+
+- $acc_0$. Estado inicial del acumulador, equivalente a $I_1$
+
+Además, el dominio del acumulador inicial cumple:
+
+$
+\operatorname{dom}(acc_0)
+= \operatorname{dom}(I_1)
+= \operatorname{dom}(I_1)\cup\operatorname{dom}(E_0)
+$
+
+Esto se cumple porque todavía no se ha procesado ninguna entrada del segundo índice
+
+Por lo tanto, el invariante se cumple inicialmente
+
+#### El invariante se conserva
+
+Supóngase que el invariante se cumple después de procesar $r$ entradas. La siguiente entrada es $(f, ds)$.
+El programa realiza la transformación:
+
+```scala
+acc + (f -> (docs(acc, f) ++ ds))
+```
+
+Se presentan dos casos:
+
+##### Caso 1: El fragmento existe en el acumulador
+
+$f\in\operatorname{dom}(acc_r)$
+
+- $acc_r$: Estado del acumulador después de procesar $r$ entradas
+
+La función realiza la unión: $acc_{r + 1}(f) = acc_r(f)\cup ds$
+
+##### Caso 2: El fragmento no existe en el acumulador
+
+$f\notin\operatorname{dom}(acc_r)$
+
+La función `docs` devuelve el conjunto vacío $acc_{r + 1}(f) = \emptyset\cup ds = ds$
+Para los demás fragmentos, el acumulador conserva sus asociaciones
+En ambos casos: $D(acc_{r+1}, g) = D(I_1, g)\cup D(E_{r + 1}, g)$
+
+- $acc_{r+1}$: Estado del acumulador después de procesar una entrada adicional
+
+Además, el dominio del acumulador incorpora el fragmento procesado sin eliminar las claves anteriores. 
+Por lo tanto, el invariante se conserva
+
+#### Estado final
+
+Cuando se han procesado todas las entradas del segundo índice: $E_r = I_2$
+Por el invariante: $D(acc_r, g) = D(I_1, g)\cup D(I_2, g)$
+El dominio resultante es: $\operatorname{dom}(acc_r) = \operatorname{dom}(I_1)\cup\operatorname{dom}(I_2)$
+
+Por lo tanto, `fusionar` cumple su especificación.
+
+### Propiedades de la unión de conjuntos 
+
+La unión de conjuntos cumple las siguientes propiedades.
+
+- `Asociativa`: $A\cup(B\cup C) = (A\cup B)\cup C$ 
+- `Conmutativa`: $A\cup B = B\cup A$
+- `Idempotente`: $A\cup A = A$
+
+Estas propiedades permiten fusionar índices sin depender del orden de combinación y sin generar documentos 
+repetidos.
+
+### Terminación
+
+El método `foldLeft` procesa una colección finita de entradas. El número de entradas pendientes disminuye en cada 
+paso hasta que todas han sido procesadas
+
+### Casos límite
+
+$fusionar(I, \emptyset) = I$
+$fusionar(\emptyset, I) = I$
+$fusionar(I, I) = I$
+
+### Ejemplo
+
+Sean:
+
+$I_1 = \{a\mapsto\{0, 1\}, b\mapsto\{0\}\}$
+$I_2 = \{a\mapsto\{1, 2\}, c\mapsto\{3\}\}$
+
+- $I_1$: Primer índice invertido
+- $I_2$: Segundo índice invertido
+- $\mapsto$: Relaciona un elemento con un valor
+
+| Fragmento | Documentos anteriores | Documentos nuevos | Unión       |
+|-----------|-----------------------|-------------------|-------------|
+| $a$       | $\{0,1\}$             | $\{1,2\}$         | $\{0,1,2\}$ |
+| $c$       | $\emptyset$           | $\{3\}$           | $\{3\}$     |
+
+El fragmento $b$ conserva sus documentos originales
+
+El índice resultante es: $I=\{a\mapsto\{0,1,2\}, b\mapsto\{0\}, c\mapsto\{3\}\}$
+
+```scala
+Map(
+  Vector("a") -> Set(0, 1, 2),
+  Vector("b") -> Set(0),
+  Vector("c") -> Set(3)
+)
+```
+
+## `indiceInvertidoPar`
+
+### Especificación
+
+Sea: $hs = \langle H_0, H_1, \dots, H_{n - 1}\rangle$ un vector de $n$ huellas
+
+La función `indiceInvertidoPar` debe construir el índice invertido dividiendo el vector de huellas en dos 
+mitades que se procesan en paralelo. 
+
+El dominio del índice está formado por los fragmentos presentes en alguna huella: 
+$\operatorname{dom}(I) = \{g\mid\exists i:g\in H_i\}$
+
+- $\exists$: Existe al menos un elemento
+- $\operatorname{dom}(I)$: Conjunto de claves de un mapa
+
+Para cada fragmento $I(g) = \{i\mid0\leq i < n\land g\in H_i\}$ se desea demostrar 
+$indiceInvertidoPar(hs) = indiceInvertido(hs)$
+
+- $\land$: Ambas condiciones deben cumplirse
+
+### Implementación
+
+```scala
+def indiceInvertidoPar(hs: Vector[Huella]): Indice = {
+  val m = hs.length / 2
+  val (izq, der) = hs.splitAt(m)
+
+  val (iIzq, iDer) = parallel(
+    indiceInvertido(izq),
+    indiceInvertido(der)
+  )
+
+  val iDerDesplazado: Indice =
+    iDer.map {
+      case (f, ds) => (f, ds.map(d => d + m))
+    }
+
+  fusionar(iIzq, iDerDesplazado)
+}
+```
+
+- `iIzq`: Valor que contiene el índice izquierdo
+- `iDer`: Valor que contiene el índice derecho
+- `iDerDesplazado`: Valor que contiene el índice derecho con las posiciones corregidas.
+- `d`: Posición local de un documento durante el desplazamiento
+
+### Demostración 
+
+La correctitud se demuestra mediante composición de funciones y las propiedades de la unión de conjuntos.
+
+#### Paso 1: División del vector
+
+Sea: $m = \left\lfloor\frac{n}{2}\right\rfloor$
+
+El vector se divide en dos mitades
+- $izq = \langle H_0, \dots, H_{m - 1}\rangle$
+- $der = \langle H_m, \dots, H_{n - 1}\rangle$
+
+Por las propiedades de `splitAt`: $hs = izq\mathbin{++}der$
+
+- `splitAt`: Divide un vector en dos partes de una posición
+
+#### Paso 2: Construcción paralela de los índices
+
+Por la correctitud de `indiceInvertido`, el índice izquierdo contiene: 
+$I_{izq}(g) = \{i\mid0\leq i < m\land g\in H_i\}$
+
+- $\leq$: El primer valor es menor o igual que el segundo
+
+El índice derecho usa posiciones locales que comienzan en cero: 
+$I_{der}(g) = \{j\mid0\leq j < n - m\land g\in H_{m + j}\}$
+
+- $I_{izq}$: Índice invertido de la mitad izquierda
+- $I_{der}$: Índice invertido de la mitad derecha con posiciones locales
+- $j$: Posición local de un documento dentro de la mitad derecha
+- $n - m$: Número de huellas de la mitad derecha
+- $j + m$: Posición original del documento después del desplazamiento
+
+#### Paso 3: Desplazamiento de las posiciones
+
+Para recuperar las posiciones originales de los documentos del corpus, se realiza la transformación:
+$j\mapsto j + m$, la implementación usa:
+
+```scala
+ds.map(d => d + m)
+```
+
+- El índice derecho desplazado queda definido como: $I'_{der}(g) = \{j + m\mid j\in I_{der}(g)\}$
+- Sustituyendo la definición del índice derecho: $I'_{der}(g) = \{i\mid m\leq i < n\land g\in H_i\}$
+
+#### Paso 4: Fusión de los índices
+
+Por la demostración de `fusionar`, el resultado reúne los fragmentos de ambos índices y realiza la unión de 
+los conjuntos de documentos. Considerando como vacío el conjunto asociado a un fragmento ausente: 
+$I(g) = I_{izq}(g)\cup I'_{der}(g)$
+
+Sustituyendo:
+
+$
+\begin{aligned}
+I(g)=
+&\{i\mid0\leq i<m\land g\in H_i\}\\
+&\cup\{i\mid m\leq i<n\land g\in H_i\}
+\end{aligned}
+$
+
+Al unir ambos intervalos: $I(g) = \{i\mid0\leq i < n\land g\in H_i\}$
+
+- $\in$: Un elemento que pertenece a un conjunto
+
+Por la demostración de `fusionar`, el dominio resultante es:
+
+$
+\operatorname{dom}(I)=
+\operatorname{dom}(I_{izq})\cup
+\operatorname{dom}(I'_{der})
+$
+
+Por lo tanto, el índice contiene exactamente los fragmentos presentes en alguna de las huellas del corpus
+
+Esta es la especificación de `indiceInvertido`: $\boxed{indiceInvertidoPar(hs) = indiceInvertido(hs)}$
+
+- $\boxed{x}$: Resalta una igualdad o conclusión demostrada 
+
+Se concluye que `indiceInvertidoPar` cumple su especificación
+
+### Independencia de las tareas
+
+La construcción de los índices izquierdo y derecho se realiza sobre dos segmentos inmutables del vector. 
+Ninguna tarea modifica los datos de la otra.
+
+El desplazamiento de posiciones y la fusión se realizan después de obtener los resultados de ambas tareas
+
+### Casos límite
+
+- Si $n = 0$, ambos índices son vacíos
+- Si $n = 1$, entonces $m = 0$ y la mitad izquierda es vacía
+- Si $n$ es impar, ambas mitades pueden tener diferente longitud sin perder documentos 
+- Si un fragmento aparece en ambas mitades, `fusionar` reúne todas sus posiciones
+
+`Ejemplo:`
+
+Sean:
+
+$H_0 = \{a, b\}$
+$H_1 = \{b\}$
+$H_2 = \{a, c\}$
+$H_3 = \{c\}$
+
+La longitud del vector es $n = 4$
+$m = \left\lfloor\frac{4}{2}\right\rfloor = 2$
+
+Los índices obtenidos son:
+
+- $I_{izq} = \{a\mapsto\{0\}, b\mapsto\{0, 1\}\}$
+- $I_{der} = \{a\mapsto\{0\}, c\mapsto\{0, 1\}\}$
+
+Se realiza el desplazamiento de las posiciones derechas
+
+| Posición local | Desplazamiento | Posición original |
+|---------------:|---------------:|------------------:|
+|              0 |          $0+2$ |                 2 |
+|              1 |          $1+2$ |                 3 |
+
+El índice derecho desplazado es: $I'_{der} = \{a\mapsto\{2\}, c\mapsto\{2, 3\}\}$
+
+Finalmente: $I = \{a\mapsto\{0, 2\},b\mapsto\{0, 1\},c\mapsto\{2, 3\}\}$
+
+```mermaid
+graph TD
+    A["Vector de huellas"] --> B["Mitad izquierda"]
+    A --> C["Mitad derecha"]
+    B --> D["indiceInvertido"]
+    C --> E["indiceInvertido"]
+    E --> F["Desplazar posiciones: d + m"]
+    D --> G["fusionar"]
+    F --> G
+    G --> H["Índice invertido final"]
+```
+
+El resultado esperado es:
+
+```scala
+Map(
+  Vector("a") -> Set(0, 2),
+  Vector("b") -> Set(0, 1),
+  Vector("c") -> Set(2, 3)
+)
+```
+
+## `detectarConIndicePar`
+
+### Especificación
+
+Sea $c = \langle d_0, d_1, \dots, d_{n - 1}\rangle$ un corpus de $n$ documentos y sea $H_i = H_k(d_i)$ la huella
+del documento $i$
+
+- Sea $C$ el conjunto de parejas candidatas: $C = \{(i, j)\mid0\leq i < j < n\land H_i\cap H_j\neq\emptyset\}$
+- Sea $P_C$ el vector ordenado de parejas candidatas
+
+La función debe generar las huellas, construir el índice invertido y calcular las similitudes usando paralelismo
+
+- Sea $M_C$ la secuencia de mediciones: $M_C = \langle(i, j, J(H_i, H_j))\mid(i, j)\in P_C\rangle$
+- Su especificación es: $f(c, k, \tau, p, corte) = ranking(M_C, \tau, p)$
+- Precondiciones: $k\geq1$, $0\leq\tau\leq1$ y $p\geq1$. El parámetro `corte` es un entero
+- Se desea demostrar: $detectarConIndicePar(c, k, \tau, p, corte) = detectarConIndice(c, k, \tau, p)$
+
+### Implementación
+
+```scala
+def detectarConIndicePar(c: Corpus, k: Int, umbral: Double,
+                         p: Int, corte: Int): Vector[Medicion] = {
+  val hs = huellasPar(c, k)
+  val idx = indiceInvertidoPar(hs)
+
+  ranking(
+    similitudesPar(hs, parejasCandidatas(idx), corte),
+    umbral,
+    p
+  )
+}
+```
+
+- `idx`: Índice invertido obtenido mediante la construcción paralela
+
+### Demostración 
+
+La correctitud se demuestra mediante la composición de las funciones previamente demostradas
+
+#### Paso 1: Generación paralela de las huellas
+
+Por la demostración de `huellasPar`: $huellasPar(c, k) = huellas(c, k)$
+Por tanto: $hs = \langle H_0, H_1, \dots, H_{n - 1}\rangle$
+
+#### Paso 2: Construcción paralela del índice invertido
+
+Por la correctitud de `indiceInvertidoPar`: $indiceInvertidoPar(hs) = indiceInvertido(hs)$
+
+Ambas versiones producen el mismo índice: $I_{par} = I_{sec}$
+
+- $I_{par}$: Índice invertido construido mediante paralelismo
+- $I_{sec}$: Índice invertido construido de manera secuencial
+
+#### Paso 3: Generación de parejas candidatas 
+
+Como ambos índices son iguales, las parejas candidatas también son iguales
+$parejasCandidatas(I_{par})=parejasCandidatas(I_{sec})$
+
+Por lo tanto, ambas versiones generan el mismo vector $P_C$
+
+#### Paso 4: Cálculo paralelo de similitudes
+
+- Por la demostración de `similitudesPar`: $similitudesPar(hs, P_C, corte) = similitudes(hs, P_C)$
+- En consecuencia, $similitudesPar(hs, P_C, corte) = M_C$
+
+#### Paso 5: Aplicación de ranking
+
+La función `ranking` recibe las mismas mediciones, el mismo umbral $\tau$ y el mismo tope $p$. Por la 
+correctitud de `ranking`:
+
+$
+\begin{aligned}
+P_{\text{detectarConIndicePar}}(c, k, \tau, p, corte)
+& = ranking(M_C,\tau,p)\\
+& = P_{\text{detectarConIndice}}(c, k, \tau, p)
+\end{aligned}
+$
+
+- $P_{\text{detectarConIndicePar}}$: Implementación de la solución paralela con índice
+
+Por lo tanto $\boxed{detectarConIndicePar(c, k, \tau, p, corte) = detectarConIndice(c, k, \tau, p)}$
+
+Se concluye que `detectarConIndicePar` cumple su especificación y produce el mismo resultado que su versión secuencial.
+
+### Equivalencia de las soluciones
+
+Por la demostración de `detectarConIndice`, para todo umbral $\tau > 0$:
+
+$
+\begin{aligned}
+detectarConIndicePar(c,k,\tau,p,corte)
+&= detectarConIndice(c,k,\tau,p)\\
+&= detectarDirecto(c,k,\tau,p)
+\end{aligned}
+$
+
+Por lo tanto, las soluciones producen el mismo resultado siempre que $\tau > 0$, bajo las precondiciones establecidas
+
+### Independencia del valor de corte
+
+El parámetro `corte` determina cuándo `similitudesPar` deja de dividir el problema y ejecuta la versión secuencial. 
+Sin embargo, no modifica las parejas candidatas ni sus similitudes. Por lo tanto:
+
+$
+\begin{aligned}
+&detectarConIndicePar(c, k, \tau, p, corte_1)\\
+& = detectarConIndicePar(c, k, \tau, p, corte_2)
+\end{aligned}
+$
+
+- $corte_1$: Primer valor de corte usado para comprobar la independencia del resultado
+- $corte_2$: Segundo valor de corte usado para comprobar la independencia del resultado
+
+Para cualquier par de valores de corte admitidos por la implementación
+
+### Casos límite
+
+- Si el corpus está vacío, el resultado es `Vector()`
+- Si el corpus contiene un único documento, no existen parejas candidatas
+- Si los documentos no comparten fragmentos, no existen parejas candidatas
+- Como caso adicional: si $p = 0$, el resultado es vacío
+- Si ninguna similitud alcanza el umbral $\tau$, el ranking es vacío
+
+`Ejemplo`
+
+Sean: 
+
+$d_0 = \langle a, b, c\rangle$
+$d_1 = \langle a, b, d\rangle$
+$d_2 = \langle x, y, z\rangle$
+
+Con $k = 2$, $\tau = 0.3$, $p = 5$ y $corte = 1$, las huellas son:
+
+$H_0 = \{(a, b), (b, c)\}$
+$H_1 = \{(a, b), (b, d)\}$
+$H_2 = \{(x, y), (y, z)\}$
+
+La única pareja candidata es $C = \{(0, 1)\}$
+La similitud correspondiente es $J(H_0, H_1) = \frac{1}{3}$
+
+Como $1/3\geq0.3$, la pareja se conserva en el ranking, siendo el resultado esperado:
+
+```scala
+Vector((0, 1, 1.0 / 3.0))
+```
+
+### Flujo de ejecución
+
+```mermaid
+graph TD
+    A["Corpus"] --> B["huellasPar"]
+    B --> C["indiceInvertidoPar"]
+    C --> D["parejasCandidatas"]
+    D --> E["similitudesPar"]
+    B --> E
+    E --> F["ranking"]
+    F --> G["Resultado final"]
+
+    style B fill:#dbeafe,color:#000
+    style C fill:#dbeafe,color:#000
+    style E fill:#dbeafe,color:#000
+```
+
+- Las funciones `huellasPar`, `indiceInvertidoPar` y `similitudesPar` utilizan paralelismo
+- Las funciones `parejasCandidatas` y `ranking` conservan su ejecución secuencial
