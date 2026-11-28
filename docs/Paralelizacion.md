@@ -44,14 +44,14 @@ vez y no se vuelve a subdividir. Por eso esta etapa no puede usar más de dos n�
 
 ## Condiciones de la medición
 
-|Parámetro  |  Valor | 
-|--------|--------|
-| Palabras por documento, `t` |  500 |
-| Vocabulario, `v` |  40    |
-| Tamaño de fragmento, `k` |  4   |
-| Corte   |  128 |
-| Núcleos de la máquina       |  2 núcleos físicos, 4 hilos (`nproc` = 4) |
-| Versión de la JVM           |  OpenJDK 17.0.20   |
+| Parámetro                   | Valor                                    | 
+|-----------------------------|------------------------------------------|
+| Palabras por documento, `t` | 500                                      |
+| Vocabulario, `v`            | 40                                       |
+| Tamaño de fragmento, `k`    | 4                                        |
+| Corte                       | 128                                      |
+| Núcleos de la máquina       | 2 núcleos físicos, 4 hilos (`nproc` = 4) |
+| Versión de la JVM           | OpenJDK 17.0.20                          |
 
 Otros parámetros fijos: umbral 0,05 y `p` = 20. Computador: Acer Aspire A515-54, Procesador Intel Core i3-10110U de 2,10 GHz.
 Herramienta: ScalaMeter, con `withWarmer(new Warmer.Default) measure`. Las mediciones adicionales (otros valores de `t`,
