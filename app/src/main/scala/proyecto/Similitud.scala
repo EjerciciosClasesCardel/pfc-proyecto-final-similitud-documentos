@@ -207,14 +207,23 @@ object Similitud {
   /** Solución directa: compara las n (n - 1) / 2 parejas. */
   def detectarDirecto(c: Corpus, k: Int, umbral: Double,
                       p: Int): Vector[Medicion] = {
+    // Calcula las huellas de todos los documentos del corpus, usa fragmentos de k palabras consecutivas
     val hs = huellas(c, k)
+
+    // parejas(hs.length): Genera todas las parejas posibles de documentos, sin repetirlas cumpliendo que i < j
+    // similitudes: Calcula el índice de Jaccard de cada pareja
+    // ranking: Filtra las similitudes según el umbral, las ordena de mayor a menor y selecciona las primeras p
     ranking(similitudes(hs, parejas(hs.length)), umbral, p)
   }
 
   /** Solución con índice: compara solo las parejas candidatas. */
   def detectarConIndice(c: Corpus, k: Int, umbral: Double,
                         p: Int): Vector[Medicion] = {
+    // Calcula las huellas de todos los documentos del corpus
     val hs = huellas(c, k)
+    // indiceInvertido: Asocia cada fragmento con las posiciones de los documentos que lo contienen
+    // parejasCandidatas: Genera las parejas de documentos que comparten al menos un fragmento, sin repetirlas
+    // ranking: Conserva las mediciones que alcanzan o superan el umbral, las ordena y selecciona las primeras p
     ranking(similitudes(hs, parejasCandidatas(indiceInvertido(hs))), umbral, p)
   }
 }
