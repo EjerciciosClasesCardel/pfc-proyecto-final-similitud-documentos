@@ -645,16 +645,6 @@ Con cero o un documento no existen parejas, `parejas(n)` es vacío y el resultad
 
 Con otro `corte` el resultado es el mismo, como indica la sección anterior.
 
-
-
-
-
-
-
-
-
-
-
 ## `detectarDirecto`
 
 ### Especificación
@@ -759,7 +749,7 @@ Por lo tanto, `detectarDirecto` cumple su especificación.
 - Como caso adicional: si $p = 0$, la implementación devuelve un vector vacío
 - Si ninguna similitud alcanza el umbral, el resultado es vacío
 
-### Ejemplo
+### Aplicación a ejemplos
 
 Sean los documentos:
 
@@ -910,7 +900,7 @@ con similitud cero que `detectarConIndice` no considera
 - Como caso adicional: Si $p = 0$, el ranking es vacío
 - Si ninguna pareja candidata alcanza el umbral, el resultado es vacío
 
-### Aplicación a un ejemplo
+### Aplicación a ejemplos
 
 Sean las huellas:
 
@@ -1074,7 +1064,7 @@ las tareas
 - Si $corte\geq|ps|$, no se realizan divisiones recursivas
 - Si $corte = 0$, la condición $|ps| \leq1$ garantiza la terminación
 
-### Ejemplo
+### Aplicación a ejemplos
 
 Se utilizan los cuatro documentos, con $k = 3$
 
@@ -1330,7 +1320,7 @@ $fusionar(I, \emptyset) = I$
 $fusionar(\emptyset, I) = I$
 $fusionar(I, I) = I$
 
-### Ejemplo
+### Aplicación a ejemplos
 
 Sean:
 
@@ -1498,7 +1488,7 @@ El desplazamiento de posiciones y la fusión se realizan después de obtener los
 - Si $n$ es impar, ambas mitades pueden tener diferente longitud sin perder documentos 
 - Si un fragmento aparece en ambas mitades, `fusionar` reúne todas sus posiciones
 
-`Ejemplo:`
+### Aplicación a ejemplos
 
 Sean:
 
@@ -1671,7 +1661,7 @@ Para cualquier par de valores de corte admitidos por la implementación
 - Como caso adicional: si $p = 0$, el resultado es vacío
 - Si ninguna similitud alcanza el umbral $\tau$, el ranking es vacío
 
-`Ejemplo`
+### Aplicación a ejemplos
 
 Sean: 
 
