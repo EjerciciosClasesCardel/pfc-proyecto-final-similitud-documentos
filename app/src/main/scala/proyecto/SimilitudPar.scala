@@ -17,7 +17,12 @@ import Similitud._
 object SimilitudPar {
 
   /** Resume las dos mitades del corpus en paralelo. */
-  def huellasPar(c: Corpus, k: Int): Vector[Huella] = ???
+  def huellasPar(c: Corpus, k: Int): Vector[Huella] = {
+    val (izquierda, derecha) = c.splitAt(c.length / 2)
+    val (hsIzquierda, hsDerecha) =
+      parallel(huellas(izquierda, k), huellas(derecha, k))
+    hsIzquierda ++ hsDerecha
+  }
 
   /**
    * Dividir y vencer sobre el vector de parejas: por debajo de `corte` se
@@ -25,13 +30,27 @@ object SimilitudPar {
    * calculan en paralelo. El orden de las mediciones es el de `ps`.
    */
   def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja],
-                     corte: Int): Vector[Medicion] = ???
+                     corte: Int): Vector[Medicion] = {
+    if (ps.length < corte || ps.length < 2) similitudes(hs, ps)
+    else {
+      val (izquierda, derecha) = ps.splitAt(ps.length / 2)
+      val (msIzquierda, msDerecha) = parallel(
+        similitudesPar(hs, izquierda, corte),
+        similitudesPar(hs, derecha, corte))
+      msIzquierda ++ msDerecha
+    }
+  }
 
   /**
    * Une dos índices. Cuando un fragmento está en los dos, el conjunto
    * resultante es la unión de los dos conjuntos de documentos.
    */
-  def fusionar(i1: Indice, i2: Indice): Indice = ???
+  def fusionar(i1: Indice, i2: Indice): Indice = {
+    i2.foldLeft(i1) { case (acumulado, (fragmento, documentos)) =>
+      val anteriores = acumulado.getOrElse(fragmento, Set.empty[Int])
+      acumulado.updated(fragmento, anteriores ++ documentos)
+    }
+  }
 
   /**
    * Construye el índice de cada mitad en paralelo y los fusiona.
@@ -40,7 +59,16 @@ object SimilitudPar {
    * empieza en cero, así que sus documentos quedan desplazados respecto del
    * corpus completo, y nada en los tipos lo advierte.
    */
-  def indiceInvertidoPar(hs: Vector[Huella]): Indice = ???
+  def indiceInvertidoPar(hs: Vector[Huella]): Indice = {
+    val mitad = hs.length / 2
+    val (izquierda, derecha) = hs.splitAt(mitad)
+    val (idxIzquierda, idxDerecha) = parallel(
+      indiceInvertido(izquierda),
+      indiceInvertido(derecha).map { case (fragmento, documentos) =>
+        (fragmento, documentos.map(posicion => posicion + mitad))
+      })
+    fusionar(idxIzquierda, idxDerecha)
+  }
 
   /** La solución directa, con las huellas y las comparaciones en paralelo. */
   def detectarDirectoPar(c: Corpus, k: Int, umbral: Double, p: Int,
