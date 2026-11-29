@@ -1,6 +1,7 @@
 # Informe de proceso
 
-Este informe muestra cómo se ejecuta cada función de la solución secuencial,
+Este informe muestra cómo se ejecutan las funciones de las soluciones
+secuencial y paralela,
 llamado por llamado e iteración por iteración, y en qué operaciones la
 traduce el compilador.
 
@@ -186,6 +187,104 @@ flowchart LR
     D -->|"ArrayOps.filter"| E["expecto · patronum"]
     E -->|"wrapRefArray.toVector"| F["Vector(expecto, patronum)"]
 ```
+
+---
+
+## `fragmentos`
+
+```scala
+def fragmentos(ts: Vector[String], k: Int): Vector[Fragmento] = {
+  if (ts.length < k) Vector()
+  else ts.take(k) +: fragmentos(ts.tail, k)
+}
+```
+
+`fragmentos` es una función con **recursión lineal**: cada llamado hace a lo
+sumo un llamado recursivo, con una palabra menos. No es de cola, porque cuando
+ese llamado vuelve todavía falta agregar al frente el fragmento `ts.take(k)`.
+El caso base es un vector con menos de `k` palabras.
+
+#### Cómo lo traduce el compilador
+
+Salida de la fase `typer`:
+
+```scala
+if (ts.length.<(k))
+  Vector.apply[Nothing]()
+else {
+  <synthetic> val rassoc$1: Vector[String] = ts.take(k);
+  Similitud.this.fragmentos(ts.tail, k).+:[Fragmento](rassoc$1)
+}
+```
+
+Como `+:` termina en `:`, es un método del operando de la derecha: se llama
+sobre el resultado de la recursión y recibe `ts.take(k)`. El compilador guarda
+primero ese fragmento en `rassoc$1`, para respetar el orden de evaluación de
+izquierda a derecha, y después hace el llamado recursivo. No hay lambdas ni
+conversiones implícitas.
+
+#### Pila de llamados con `fragmentos(Vector("a", "b", "c", "d"), 2)`
+
+Escribimos `f(abcd)` por `fragmentos(Vector(a, b, c, d), 2)`. Cada marco que
+espera guarda el fragmento que va a agregar al frente. La cima de la pila está
+a la derecha.
+
+| Paso | Qué ocurre | Pila de llamados |
+|---|---|---|
+| 1 | `4 < 2` es falso; guarda `[a,b]` y llama con `bcd` | `f(abcd)` |
+| 2 | `3 < 2` es falso; guarda `[b,c]` y llama con `cd` | `f(abcd), f(bcd)` |
+| 3 | `2 < 2` es falso; guarda `[c,d]` y llama con `d` | `f(abcd), f(bcd), f(cd)` |
+| 4 | `1 < 2` es verdadero: caso base | `f(abcd), f(bcd), f(cd), f(d)` |
+| 5 | `f(d)` devuelve `Vector()` | `f(abcd), f(bcd), f(cd)` |
+| 6 | `f(cd)` agrega `[c,d]` y devuelve `<[c,d]>` | `f(abcd), f(bcd)` |
+| 7 | `f(bcd)` agrega `[b,c]` y devuelve `<[b,c], [c,d]>` | `f(abcd)` |
+| 8 | `f(abcd)` agrega `[a,b]` y devuelve `<[a,b], [b,c], [c,d]>` | vacía |
+
+La pila crece (pasos 1 a 4):
+
+```mermaid
+flowchart LR
+    subgraph P1["Paso 1"]
+        a1["f(abcd) · guarda [a,b]"]
+    end
+    subgraph P2["Paso 2"]
+        direction BT
+        b1["f(abcd) · [a,b]"] --- b2["f(bcd) · [b,c]"]
+    end
+    subgraph P3["Paso 3"]
+        direction BT
+        c1["f(abcd) · [a,b]"] --- c2["f(bcd) · [b,c]"] --- c3["f(cd) · [c,d]"]
+    end
+    subgraph P4["Paso 4"]
+        direction BT
+        d1["f(abcd) · [a,b]"] --- d2["f(bcd) · [b,c]"] --- d3["f(cd) · [c,d]"] --- d4["f(d) · caso base"]
+    end
+    P1 --> P2 --> P3 --> P4
+```
+
+La pila se recoge (pasos 5 a 8):
+
+```mermaid
+flowchart LR
+    subgraph P5["Paso 5"]
+        direction BT
+        e1["f(abcd) · [a,b]"] --- e2["f(bcd) · [b,c]"] --- e3["f(cd) · recibe ⟨ ⟩"]
+    end
+    subgraph P6["Paso 6"]
+        direction BT
+        f1["f(abcd) · [a,b]"] --- f2["f(bcd) · recibe ⟨[c,d]⟩"]
+    end
+    subgraph P7["Paso 7"]
+        g1["f(abcd) · recibe ⟨[b,c], [c,d]⟩"]
+    end
+    subgraph P8["Paso 8"]
+        h1["pila vacía: ⟨[a,b], [b,c], [c,d]⟩"]
+    end
+    P5 --> P6 --> P7 --> P8
+```
+
+Con $t$ palabras y $t \ge k$, la pila llega a $t - k + 2$ marcos. Con los
+documentos más largos de las mediciones, $t = 1000$ y $k = 4$, son 998.
 
 ---
 
@@ -795,6 +894,264 @@ sequenceDiagram
 
 ---
 
+## Punto 3.1: `huellasPar`
+
+```scala
+def huellasPar(c: Corpus, k: Int): Vector[Huella] = {
+  val (izquierda, derecha) = c.splitAt(c.length / 2)
+  val (hsIzquierda, hsDerecha) =
+    parallel(huellas(izquierda, k), huellas(derecha, k))
+  hsIzquierda ++ hsDerecha
+}
+```
+
+`huellasPar` no es recursiva: parte el corpus en dos mitades, resume cada una
+con `huellas` en una tarea distinta y concatena los resultados. Es paralelismo
+de datos, porque la misma operación se aplica a partes separadas del corpus.
+
+#### Paso a paso con tres documentos y `k = 2`
+
+Corpus `("a", [x,y,z])`, `("b", [x,y,w])`, `("c", [p,q,r])`.
+
+| Paso | Operación | Valor |
+|---|---|---|
+| 1 | `c.length / 2` | `1` |
+| 2 | `c.splitAt(1)` | `izquierda = <a>`, `derecha = <b, c>` |
+| 3 | `parallel(huellas(izquierda, 2), huellas(derecha, 2))` | `(<{[x,y],[y,z]}>, <{[x,y],[y,w]}, {[p,q],[q,r]}>)` |
+| 4 | `hsIzquierda ++ hsDerecha` | `<H0, H1, H2>`, en el orden del corpus |
+
+```mermaid
+flowchart TD
+    A["huellasPar(⟨a, b, c⟩, 2)"] -->|splitAt 1| B["huellas(⟨a⟩, 2)"]
+    A -->|splitAt 1| C["huellas(⟨b, c⟩, 2) (tarea)"]
+    B --> D["⟨H0⟩ ++ ⟨H1, H2⟩"]
+    C --> D
+```
+
+#### Cómo lo traduce el compilador
+
+En la fase `typer`, las dos asignaciones con tupla (`val (a, b) = ...`) se
+convierten en un valor intermedio y dos accesos, `_1` y `_2`:
+
+```scala
+<synthetic> val x$2 = common.`package`.parallel[Vector[Huella], Vector[Huella]](
+  Similitud.huellas(izquierda, k), Similitud.huellas(derecha, k)) match { ... };
+val hsIzquierda: Vector[Huella] = x$2._1;
+val hsDerecha: Vector[Huella] = x$2._2;
+hsIzquierda.++[Huella](hsDerecha)
+```
+
+Los parámetros de `parallel` son por nombre (`=> A`). Por eso `delambdafy`
+convierte cada argumento en un método que no se ejecuta al llamar a
+`parallel`, sino cuando la tarea lo pide:
+
+| Lo que escribimos | Método que genera el compilador |
+|---|---|
+| `huellas(izquierda, k)` | `$anonfun$huellasPar$1(izquierda$1: Vector, k$1: Int): Vector` |
+| `huellas(derecha, k)` | `$anonfun$huellasPar$2(derecha$1: Vector, k$1: Int): Vector` |
+
+---
+
+## Punto 3.2: `similitudesPar`
+
+```scala
+def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja],
+                   corte: Int): Vector[Medicion] = {
+  if (ps.length < corte || ps.length < 2) similitudes(hs, ps)
+  else {
+    val (izquierda, derecha) = ps.splitAt(ps.length / 2)
+    val (msIzquierda, msDerecha) = parallel(
+      similitudesPar(hs, izquierda, corte),
+      similitudesPar(hs, derecha, corte))
+    msIzquierda ++ msDerecha
+  }
+}
+```
+
+`similitudesPar` es recursiva y usa dividir y vencer: es una **recursión de
+árbol**, porque cada llamado que no es caso base hace dos llamados. No es de
+cola: después de que vuelven falta concatenar. El caso base se resuelve con
+`similitudes`. La condición `ps.length < 2` hace falta porque con `corte = 1`
+un vector de una pareja no cumple `1 < 1`, y al partirlo saldrían una mitad
+vacía y otra igual al vector, sin terminar nunca.
+
+#### Ejemplo
+
+`hs = <{[sol]}, {[sol],[luna]}, {[luna]}>`, `ps = <(0,1), (0,2), (1,2)>` y
+`corte = 2`. Nombramos los llamados así:
+
+| Nombre | Llamado | ¿Caso base? |
+|---|---|---|
+| `S0` | `similitudesPar(hs, <(0,1),(0,2),(1,2)>, 2)` | no, `3 >= 2` |
+| `S1` | `similitudesPar(hs, <(0,1)>, 2)` | sí, `1 < 2` |
+| `S2` | `similitudesPar(hs, <(0,2),(1,2)>, 2)` | no, `2 >= 2` |
+| `S3` | `similitudesPar(hs, <(0,2)>, 2)` | sí |
+| `S4` | `similitudesPar(hs, <(1,2)>, 2)` | sí |
+
+#### Árbol de llamados
+
+```mermaid
+flowchart TD
+    S0["S0: 3 parejas"] --> S1["S1: (0,1)"]
+    S0 -->|tarea T1| S2["S2: (0,2) (1,2)"]
+    S2 --> S3["S3: (0,2)"]
+    S2 -->|tarea T2| S4["S4: (1,2)"]
+    S1 -.->|"⟨(0,1,0.5)⟩"| S0
+    S3 -.->|"⟨(0,2,0.0)⟩"| S2
+    S4 -.->|"⟨(1,2,0.5)⟩"| S2
+    S2 -.->|"⟨(0,2,0.0), (1,2,0.5)⟩"| S0
+```
+
+#### Pila de llamados en cada paso
+
+`parallel(a, b)` primero crea una tarea con `b` y después evalúa `a` en el
+hilo actual. Por eso la rama izquierda crece sobre la misma pila y la rama
+derecha empieza una pila propia en la tarea. El hilo que toma cada tarea, y el
+momento en que la toma, los decide el `ForkJoinPool`: la tabla muestra un orden
+posible. El resultado no cambia con otro orden. La cima de cada pila está a la
+derecha.
+
+| Paso | Qué ocurre | Pila del hilo inicial | Pila de la tarea `T1` | Pila de la tarea `T2` |
+|---|---|---|---|---|
+| 1 | entra `S0` | `S0` | | |
+| 2 | `S0` crea `T1` y llama a `S1` | `S0, S1` | pendiente | |
+| 3 | `S1` es caso base y devuelve `<(0,1,0.5)>` | `S0` (espera `T1`) | pendiente | |
+| 4 | empieza `T1` | `S0` | `S2` | |
+| 5 | `S2` crea `T2` y llama a `S3` | `S0` | `S2, S3` | pendiente |
+| 6 | `S3` devuelve `<(0,2,0.0)>` | `S0` | `S2` (espera `T2`) | pendiente |
+| 7 | empieza `T2` | `S0` | `S2` | `S4` |
+| 8 | `S4` devuelve `<(1,2,0.5)>` | `S0` | `S2` | vacía |
+| 9 | `S2` concatena y devuelve | `S0` | vacía | |
+| 10 | `S0` concatena y devuelve | vacía | | |
+
+El estado de las pilas en los momentos en que más crecen y cuando se recogen:
+
+```mermaid
+flowchart LR
+    subgraph P2["Paso 2"]
+        direction BT
+        a0["S0"] --- a1["S1"]
+    end
+    subgraph P5["Paso 5"]
+        direction BT
+        b0["hilo inicial: S0"]
+        b1["T1: S2"] --- b2["T1: S3"]
+    end
+    subgraph P7["Paso 7"]
+        direction BT
+        c0["hilo inicial: S0"]
+        c1["T1: S2"]
+        c2["T2: S4"]
+    end
+    subgraph P9["Paso 9"]
+        d0["hilo inicial: S0"]
+    end
+    P2 --> P5 --> P7 --> P9
+```
+
+El resultado es `<(0,1,0.5), (0,2,0.0), (1,2,0.5)>`, en el orden de `ps`. Como
+cada llamado parte el vector por la mitad, la profundidad del árbol es del
+orden de $`\log_2 |ps|`$: con las 79800 parejas de 400 documentos y `corte = 128`
+son 10 niveles, así que la pila no es un problema.
+
+#### Cómo lo traduce el compilador
+
+El `if` queda igual y los dos llamados recursivos pasan a ser los argumentos
+por nombre de `parallel`:
+
+| Lo que escribimos | Método que genera el compilador |
+|---|---|
+| `similitudesPar(hs, izquierda, corte)` | `$anonfun$similitudesPar$1(hs$1: Vector, izquierda$2: Vector, corte$1: Int): Vector` |
+| `similitudesPar(hs, derecha, corte)` | `$anonfun$similitudesPar$2(hs$1: Vector, derecha$2: Vector, corte$1: Int): Vector` |
+
+---
+
+## Punto 3.3: `fusionar` e `indiceInvertidoPar`
+
+```scala
+def fusionar(i1: Indice, i2: Indice): Indice = {
+  i2.foldLeft(i1) { case (acumulado, (fragmento, documentos)) =>
+    val anteriores = acumulado.getOrElse(fragmento, Set.empty[Int])
+    acumulado.updated(fragmento, anteriores ++ documentos)
+  }
+}
+
+def indiceInvertidoPar(hs: Vector[Huella]): Indice = {
+  val mitad = hs.length / 2
+  val (izquierda, derecha) = hs.splitAt(mitad)
+  val (idxIzquierda, idxDerecha) = parallel(
+    indiceInvertido(izquierda),
+    indiceInvertido(derecha).map { case (fragmento, documentos) =>
+      (fragmento, documentos.map(posicion => posicion + mitad))
+    })
+  fusionar(idxIzquierda, idxDerecha)
+}
+```
+
+Ninguna de las dos es recursiva. `fusionar` usa la función de alto orden
+`foldLeft`: parte de `i1` y le agrega, una por una, las entradas de `i2`.
+Cada paso devuelve un mapa nuevo; ninguno se modifica.
+
+#### Iteración por iteración de `fusionar`
+
+`i1 = {[x,y] → {0}, [y,z] → {0}}` e `i2 = {[x,y] → {1}, [y,w] → {1}}`.
+
+| Iteración | Entrada de `i2` | `anteriores` | `acumulado` al terminar |
+|---|---|---|---|
+| inicio | | | `[x,y]→{0}, [y,z]→{0}` |
+| 1 | `[x,y] → {1}` | `{0}` | `[x,y]→{0,1}, [y,z]→{0}` |
+| 2 | `[y,w] → {1}` | `{}` | `[x,y]→{0,1}, [y,z]→{0}, [y,w]→{1}` |
+
+```mermaid
+flowchart LR
+    A["i1"] -->|"+ [x,y]→{1}"| B["[x,y]→{0,1}, [y,z]→{0}"]
+    B -->|"+ [y,w]→{1}"| C["[x,y]→{0,1}, [y,z]→{0}, [y,w]→{1}"]
+```
+
+#### Paso a paso de `indiceInvertidoPar` con tres huellas
+
+`H0 = {[x,y], [y,z]}`, `H1 = {[x,y], [y,w]}` y `H2 = {[p,q], [q,r]}`.
+
+| Paso | Operación | Valor |
+|---|---|---|
+| 1 | `hs.length / 2` | `mitad = 1` |
+| 2 | `hs.splitAt(1)` | `<H0>` y `<H1, H2>` |
+| 3 | `indiceInvertido(izquierda)` | `[x,y]→{0}, [y,z]→{0}` |
+| 4 | `indiceInvertido(derecha)`, en la otra tarea | `[x,y]→{0}, [y,w]→{0}, [p,q]→{1}, [q,r]→{1}` |
+| 5 | sumar `mitad` a cada posición, en la misma tarea | `[x,y]→{1}, [y,w]→{1}, [p,q]→{2}, [q,r]→{2}` |
+| 6 | `fusionar` | `[x,y]→{0,1}, [y,z]→{0}, [y,w]→{1}, [p,q]→{2}, [q,r]→{2}` |
+
+El paso 4 muestra por qué hace falta el 5: la mitad derecha se indexa desde
+cero. Sin sumar `mitad`, `H1` quedaría como si fuera el documento `0`.
+
+```mermaid
+flowchart TD
+    A["⟨H0, H1, H2⟩"] --> B["indiceInvertido(⟨H0⟩)"]
+    A -->|tarea| C["indiceInvertido(⟨H1, H2⟩)"]
+    C --> D["posición + 1"]
+    B --> E["fusionar"]
+    D --> E
+```
+
+#### Cómo lo traduce el compilador
+
+En `fusionar`, el `case` de la lambda se vuelve un `match` sobre la pareja
+`(acumulado, entrada)`. El segundo argumento de `getOrElse` también es por
+nombre, así que `Set.empty[Int]` se vuelve un método aparte que solo se llama
+cuando el fragmento no está. En `indiceInvertidoPar`, los dos argumentos de
+`parallel` quedan como métodos, y el desplazamiento queda dentro del segundo:
+
+| Lo que escribimos | Método que genera el compilador |
+|---|---|
+| lambda de `foldLeft` | `$anonfun$fusionar$1(x0$1: Map, x1$1: Tuple2): Map` |
+| `Set.empty[Int]` | `$anonfun$fusionar$2(): Set` |
+| `indiceInvertido(izquierda)` | `$anonfun$indiceInvertidoPar$1(izquierda$3: Vector): Map` |
+| `indiceInvertido(derecha).map {...}` | `$anonfun$indiceInvertidoPar$2(derecha$3: Vector, mitad$1: Int): Map` |
+| `case (fragmento, documentos) => ...` | `$anonfun$indiceInvertidoPar$3(mitad$1: Int, x0$1: Tuple2): Tuple2` |
+| `posicion => posicion + mitad` | `$anonfun$indiceInvertidoPar$4(mitad$1: Int, posicion: Int): Int` |
+
+---
+
 ## Resumen de la traducción
 
 | Función | Lo que escribimos | Lo que genera el compilador | Lambdas generadas |
@@ -803,6 +1160,7 @@ sequenceDiagram
 | `normalizar` | `conEspacio.split(' ')` | `StringOps.split$extension(augmentString(conEspacio), ' ')` | — |
 | `normalizar` | `divide.filter(...)` | `ArrayOps.filter$extension(refArrayOps(divide), f)` | `$anonfun$normalizar$2(letras: String): Boolean` |
 | `normalizar` | `filtra.toVector` | `wrapRefArray(filtra).toVector` | — |
+| `fragmentos` | `ts.take(k) +: fragmentos(ts.tail, k)` | guarda `ts.take(k)` en `rassoc$1` y llama a `+:` sobre el resultado de la recursión | — |
 | `huella` | `frags.toSet` | `frags.toSet[Fragmento]` (directo, sin conversión) | — |
 | `huellas` | `c.map(documento => huella(documento, k))` | `c.map[Huella]($anonfun(k))` (directo, sin conversión) | `$anonfun$huellas$1(k$1: Int, documento): Set` |
 | `jaccard` | `intersect`, `union` y `if` | llamados directos sobre `Set` y una condición | — |
@@ -812,3 +1170,7 @@ sequenceDiagram
 | `parejasCandidatas` | `todas.distinct.sorted` | `sorted[(Int, Int)](Ordering.Tuple2(Int, Int))`: el orden se pasa como parámetro implícito | `$anonfun$parejasCandidatas$1` a `$3` |
 | `ranking` | `sortBy(m => (-m._3, m._1, m._2))` | `sortBy[(Double, Int, Int)](f)(Ordering.Tuple3(...))` y `-m._3` pasa a `m._3.unary_-` | `$anonfun$ranking$1(umbral$1, medicion)`, `$anonfun$ranking$2(medicion)` |
 | `detectarDirecto`, `detectarConIndice` | cadena de `val` con llamados | llamados directos a `Similitud.this.f(...)` | — |
+| `huellasPar` | `parallel` sobre las dos mitades | cada argumento por nombre queda como un método | `$anonfun$huellasPar$1`, `$2` |
+| `similitudesPar` | dos llamados recursivos dentro de `parallel` | cada llamado queda dentro de su método | `$anonfun$similitudesPar$1`, `$2` |
+| `fusionar` | `foldLeft` con `case` y `getOrElse` | un `match` sobre la pareja y un método para el valor por defecto | `$anonfun$fusionar$1`, `$2` |
+| `indiceInvertidoPar` | `parallel` con un `map` que desplaza | dos métodos por las ramas y dos por el desplazamiento | `$anonfun$indiceInvertidoPar$1` a `$4` |
