@@ -732,13 +732,13 @@ La función `ranking` realiza tres operaciones:
 
 Por el teorema de correctitud de `ranking`, estas operaciones cumplen su especificación. Entonces:
 
-$
+$$
 \begin{aligned}
 P_{\text{detectarDirecto}}(c, k, \tau, p)
 & = ranking(M, \tau, p)\\
 & = f(c, k, \tau, p)
 \end{aligned}
-$
+$$
 
 Por lo tanto, `detectarDirecto` cumple su especificación.
 
@@ -1024,7 +1024,7 @@ $map(f, A\mathbin{++}B) = map(f, A)\mathbin{++}map(f, B)$
 
 Por tanto:
 
-$
+$$
 \begin{aligned}
 P_{\text{similitudesPar}}(hs, ps, corte)
 & = mIzq\mathbin{++}mDer\\
@@ -1032,7 +1032,7 @@ P_{\text{similitudesPar}}(hs, ps, corte)
 & = similitudes(hs, izq\mathbin{++}der)\\
 & = similitudes(hs, ps)
 \end{aligned}
-$
+$$
 
 - $P_{\text{similitudesPar}}$: Implementación del cálculo paralelo de similitudes 
 
@@ -1460,11 +1460,11 @@ Al unir ambos intervalos: $I(g) = \{i\mid0\leq i < n\land g\in H_i\}$
 
 Por la demostración de `fusionar`, el dominio resultante es:
 
-$
+$$
 \operatorname{dom}(I)=
 \operatorname{dom}(I_{izq})\cup
 \operatorname{dom}(I'_{der})
-$
+$$
 
 Por lo tanto, el índice contiene exactamente los fragmentos presentes en alguna de las huellas del corpus
 
