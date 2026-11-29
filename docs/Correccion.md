@@ -1169,13 +1169,13 @@ La función `fusionar` debe construir un nuevo índice que contenga todos los fr
 uno de los dos índices, realizando la unión de los conjuntos de documentos asociados a cada fragmento. Se define 
 la función auxiliar:
 
-$
-D(I, g)=
+$$
+D(I,g)=
 \begin{cases}
-I(g), & g\in\operatorname{dom}(I)\\
-\emptyset, & g\notin\operatorname{dom}(I)
+I(g), & g \in \mathrm{dom}(I) \\
+\varnothing, & g \notin \mathrm{dom}(I)
 \end{cases}
-$
+$$
 
 - $D(I, g)$: Función auxiliar que devuelve los documentos asociados a un fragmento o el conjunto vacío si este no existe
 
@@ -1248,11 +1248,11 @@ Entonces: $D(acc_0, g) = D(I_1, g)\cup\emptyset=D(I_1, g)$
 
 Además, el dominio del acumulador inicial cumple:
 
-$
+$$
 \operatorname{dom}(acc_0)
 = \operatorname{dom}(I_1)
 = \operatorname{dom}(I_1)\cup\operatorname{dom}(E_0)
-$
+$$
 
 Esto se cumple porque todavía no se ha procesado ninguna entrada del segundo índice
 
@@ -1358,10 +1358,10 @@ La función `indiceInvertidoPar` debe construir el índice invertido dividiendo 
 mitades que se procesan en paralelo. 
 
 El dominio del índice está formado por los fragmentos presentes en alguna huella: 
-$\operatorname{dom}(I) = \{g\mid\exists i:g\in H_i\}$
+$\mathrm{dom}(I)=\{g\mid \exists i,\ 0\leq i<n \land g\in H_i\}$
 
 - $\exists$: Existe al menos un elemento
-- $\operatorname{dom}(I)$: Conjunto de claves de un mapa
+- $\mathrm{dom}(I)$: Conjunto de claves de un mapa
 
 Para cada fragmento $I(g) = \{i\mid0\leq i < n\land g\in H_i\}$ se desea demostrar 
 $indiceInvertidoPar(hs) = indiceInvertido(hs)$
@@ -1446,13 +1446,13 @@ $I(g) = I_{izq}(g)\cup I'_{der}(g)$
 
 Sustituyendo:
 
-$
+$$
 \begin{aligned}
-I(g)=
-&\{i\mid0\leq i<m\land g\in H_i\}\\
-&\cup\{i\mid m\leq i<n\land g\in H_i\}
+I(g)
+&= \{i \mid 0 \leq i < m \land g \in H_i\} \\
+&\quad \cup \{i \mid m \leq i < n \land g \in H_i\}
 \end{aligned}
-$
+$$
 
 Al unir ambos intervalos: $I(g) = \{i\mid0\leq i < n\land g\in H_i\}$
 
@@ -1608,13 +1608,13 @@ Por lo tanto, ambas versiones generan el mismo vector $P_C$
 La función `ranking` recibe las mismas mediciones, el mismo umbral $\tau$ y el mismo tope $p$. Por la 
 correctitud de `ranking`:
 
-$
+$$
 \begin{aligned}
 P_{\text{detectarConIndicePar}}(c, k, \tau, p, corte)
 & = ranking(M_C,\tau,p)\\
 & = P_{\text{detectarConIndice}}(c, k, \tau, p)
 \end{aligned}
-$
+$$
 
 - $P_{\text{detectarConIndicePar}}$: Implementación de la solución paralela con índice
 
@@ -1626,13 +1626,13 @@ Se concluye que `detectarConIndicePar` cumple su especificación y produce el mi
 
 Por la demostración de `detectarConIndice`, para todo umbral $\tau > 0$:
 
-$
+$$
 \begin{aligned}
 detectarConIndicePar(c,k,\tau,p,corte)
 &= detectarConIndice(c,k,\tau,p)\\
 &= detectarDirecto(c,k,\tau,p)
 \end{aligned}
-$
+$$
 
 Por lo tanto, las soluciones producen el mismo resultado siempre que $\tau > 0$, bajo las precondiciones establecidas
 
@@ -1641,12 +1641,12 @@ Por lo tanto, las soluciones producen el mismo resultado siempre que $\tau > 0$,
 El parámetro `corte` determina cuándo `similitudesPar` deja de dividir el problema y ejecuta la versión secuencial. 
 Sin embargo, no modifica las parejas candidatas ni sus similitudes. Por lo tanto:
 
-$
+$$
 \begin{aligned}
 &detectarConIndicePar(c, k, \tau, p, corte_1)\\
 & = detectarConIndicePar(c, k, \tau, p, corte_2)
 \end{aligned}
-$
+$$
 
 - $corte_1$: Primer valor de corte usado para comprobar la independencia del resultado
 - $corte_2$: Segundo valor de corte usado para comprobar la independencia del resultado
