@@ -26,24 +26,14 @@ la parte secuencial.
 | Palabras por documento, `t` | 300, 500 y 1000 |
 | Vocabulario, `v` | 40 |
 | Tamaño de fragmento, `k` | 4 |
-| Corte | 128 en las tablas; la curva usa de 2 a 32768 |
+| Corte | 128 en las tablas; la curva usa 2, 8, 32 y 128 |
 | Núcleos de la máquina | AMD Ryzen 5 5500U: 6 núcleos físicos, 12 hilos |
 | Versión de la JVM | OpenJDK 17.0.19 |
 
-Medimos con `org.scalameter`. En cada punto se ejecuta la función tres veces sin
-medir, para que la JVM la compile, después se mide cinco veces y se reporta la
-**mediana**:
-
-```scala
-import org.scalameter._
-
-val calentamiento = Vector.fill(3)(cuerpo)
-val tiempos = Vector.fill(5)(measure(cuerpo).value)
-tiempos.sorted.apply(tiempos.length / 2)
-```
-
-Los corpus se generan con `corpusAlAzar(n, t, v)`. La aceleración se calcula
-como en las tablas del enunciado, el porcentaje de tiempo que se ahorra:
+Medimos con `org.scalameter`. En cada punto ejecutamos la función tres veces sin
+medir, para que la JVM la compile, la medimos cinco veces y reportamos la
+**mediana**. Los corpus se generan con `corpusAlAzar(n, t, v)`. La aceleración
+es el porcentaje de tiempo que se ahorra, como en las tablas del enunciado:
 $`(T_{sec} - T_{par}) / T_{sec} \cdot 100`$.
 
 ## Huellas: `huellas` contra `huellasPar`
@@ -85,45 +75,21 @@ se pueden comparar por separado.
 
 ## Curva del corte
 
-Todas con `t = 500`. La columna indica la aceleración (%) para cada número de
-documentos.
+Con `n = 50` (1225 parejas) y `t = 500`. La secuencial tardó 78.18 ms.
 
-| Corte | `n = 50` (ms) | Aceleración (%) | `n = 200` (ms) | Aceleración (%) | `n = 400` (ms) | Aceleración (%) |
-|---|---|---|---|---|---|---|
-| secuencial | 78.18 | | 1291.04 | | 5304.74 | |
-| 2 | 11.47 | 85.3 | 188.35 | 85.4 | 801.26 | 84.9 |
-| 8 | 11.17 | 85.7 | 188.55 | 85.4 | 812.57 | 84.7 |
-| 32 | 11.84 | 84.8 | 191.98 | 85.1 | 872.13 | 83.6 |
-| 128 | 15.19 | 80.6 | 195.25 | 84.9 | 876.42 | 83.5 |
-| 512 | 20.46 | 73.8 | 205.16 | 84.1 | 836.29 | 84.2 |
-| 2048 | 74.71 | 4.4 | 240.39 | 81.4 | 873.64 | 83.5 |
-| 8192 | 74.70 | 4.5 | 358.76 | 72.2 | 1015.53 | 80.9 |
-| 32768 | 73.81 | 5.6 | 1299.55 | -0.7 | 1526.42 | 71.2 |
+| Corte | Paralela (ms) | Aceleración (%) |
+|---|---|---|
+| 2 | 11.47 | 85.3 |
+| 8 | 11.17 | 85.7 |
+| 32 | 11.84 | 84.8 |
+| 128 | 15.19 | 80.6 |
 
-```mermaid
-xychart-beta
-    title "Aceleración según el corte, n = 200"
-    x-axis "corte" ["2", "8", "32", "128", "512", "2048", "8192", "32768"]
-    y-axis "aceleración (%)" -5 --> 100
-    line [85.4, 85.4, 85.1, 84.9, 84.1, 81.4, 72.2, -0.7]
-```
-
-- **Corte mayor que el número de parejas:** no se crea ninguna tarea y se mide
-  la versión secuencial. Pasa con 2048 en `n = 50` y con 32768 en `n = 200`. La
-  diferencia de pocos puntos con la secuencial es variación de la medición.
-- **Corte grande:** quedan menos tareas que hilos. Con 512 en `n = 50`, 8192 en
-  `n = 200` y 32768 en `n = 400` salen 4 tareas, y la aceleración baja a cerca
-  del 72 %.
-- **Corte pequeño:** en esta máquina no se nota la sobrecarga, ni siquiera con
-  2. Comparar dos huellas de unos 500 fragmentos cuesta mucho más que crear una
-  tarea.
-
-**El mejor valor en nuestra máquina es `corte = 8`.** Queda a menos de 0.3
-puntos del mejor resultado en los tres tamaños. Con 128 se pierden 5 puntos en
-`n = 50`, donde solo salen 16 tareas para 12 hilos; creemos que por eso quedan
-hilos esperando, aunque no lo medimos aparte. Entre 2 y 32 las
-diferencias son de poco más de un punto, parecidas a la variación entre
-mediciones.
+**El mejor valor en nuestra máquina fue `corte = 8`**, aunque su diferencia con
+2 y con 32 es de menos de un punto, parecida a la variación entre mediciones.
+Con 128 se pierden 5 puntos: solo salen 16 tareas para 12 hilos, y creemos que
+por eso quedan hilos esperando, aunque no lo medimos aparte. Con 2 hay muchas
+más tareas y casi no se pierde tiempo: comparar dos huellas cuesta mucho más
+que crear una tarea.
 
 ## Índice: `indiceInvertido` contra `indiceInvertidoPar`
 
@@ -147,7 +113,7 @@ crece de forma estable con el tamaño. En el corpus más pequeño (`n = 50`,
 `t = 300`) la paralela es más lenta: el desplazamiento y la fusión cuestan más
 de lo que ahorra repartir.
 
-## Ley de Amdahl en los puntos 3.1 a 3.3
+## Ley de Amdahl en el índice
 
 La ley de Amdahl dice que, si una fracción $s$ del trabajo es secuencial y el
 resto se reparte en $N$ partes, la aceleración máxima es:
@@ -156,7 +122,7 @@ resto se reparte en $N$ partes, la aceleración máxima es:
 S(N) = \frac{1}{s + \dfrac{1 - s}{N}}
 ```
 
-**Índice.** La fracción secuencial se midió: es el tiempo de `fusionar` sobre
+La fracción secuencial se midió: es el tiempo de `fusionar` sobre
 los índices de las dos mitades, dividido por el tiempo de `indiceInvertido`
 completo. Aquí $N = 2$, porque solo hay dos tareas. Con `t = 500`:
 
@@ -171,16 +137,6 @@ Lo medido queda por debajo del techo. La fórmula supone que el resto se reparte
 sin costo, pero la tarea derecha además reconstruye su mapa para sumar `mitad`
 a cada posición, un trabajo que la versión secuencial no hace. Ese costo no lo
 medimos por separado.
-
-**Huellas.** Lo único secuencial es partir el corpus y concatenar dos vectores.
-El techo con dos tareas es cercano a 2, y con `n = 400` y `t = 1000` se midió
-$160.08 / 79.17 = 2.02$, dentro de la variación de la medición.
-
-**Comparación de parejas.** Con `n = 400` se midió
-$S = 5321.60 / 764.79 = 6.96$. No medimos aparte la parte secuencial de esta
-función. Si se toma $N = 12$ y se despeja $s$ de la fórmula, sale $s = 0.066$;
-es un valor deducido, que también carga con el hecho de que la máquina tiene 6
-núcleos físicos y los otros 6 hilos comparten sus recursos.
 
 ## En qué tamaños gana el paralelismo
 
