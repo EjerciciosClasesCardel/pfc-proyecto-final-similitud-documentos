@@ -280,6 +280,96 @@ De aquí salen las dos propiedades que usan las demás funciones:
 
 ---
 
+## 4. `fragmentos`
+
+```scala
+def fragmentos(ts: Vector[String], k: Int): Vector[Fragmento] = {
+  if (ts.length < k) Vector()
+  else ts.take(k) +: fragmentos(ts.tail, k)
+}
+```
+
+### Especificación
+
+Sea $`ts = \langle w_0, \ldots, w_{t-1} \rangle`$ y $k \ge 1$.
+
+```math
+f(ts, k) =
+\begin{cases}
+\langle F_0, F_1, \ldots, F_{t-k} \rangle & \text{si } t \ge k \\
+\langle\rangle & \text{si } t < k
+\end{cases}
+```
+
+### Argumento de corrección
+
+Por inducción estructural sobre $ts$: el paso de inducción agrega una palabra
+al frente.
+
+**Caso base:** $t < k$.
+
+```math
+\text{fragmentos}(ts, k) \to \text{if } (t < k) \ \langle\rangle \ldots \to \langle\rangle = f(ts, k)
+```
+
+**Caso de inducción:** $t \ge k$. La hipótesis de inducción (HI) es que el
+programa es correcto para $`ts' = \text{ts.tail} = \langle w_1, \ldots, w_{t-1} \rangle`$,
+que tiene $t - 1$ palabras. El fragmento de $ts'$ que empieza en la posición
+$i$ es el de $ts$ que empieza en $i + 1$: $`F'_i = F_{i+1}`$.
+
+```math
+\text{fragmentos}(ts, k) \to \text{ts.take}(k) +: \text{fragmentos}(ts', k)
+= F_0 +: \text{fragmentos}(ts', k)
+```
+
+- Si $t = k$, entonces $t - 1 < k$ y por HI el llamado da $\langle\rangle$. El
+  resultado es $`\langle F_0 \rangle = \langle F_0, \ldots, F_{t-k} \rangle`$.
+- Si $t > k$, entonces $t - 1 \ge k$ y:
+
+```math
+\begin{aligned}
+F_0 +: \text{fragmentos}(ts', k)
+&\overset{HI}{=} F_0 +: \langle F'_0, \ldots, F'_{t-1-k} \rangle \\
+&= F_0 +: \langle F_1, \ldots, F_{t-k} \rangle \\
+&= \langle F_0, F_1, \ldots, F_{t-k} \rangle = f(ts, k)
+\end{aligned}
+```
+
+**Terminación:** cada llamado recursivo recibe una palabra menos y $k$ no
+cambia. Como $k \ge 1$, se llega a un vector con menos de $k$ palabras antes de
+pedir la cola de un vector vacío.
+
+Concluimos que $\forall ts, \forall k \ge 1 : \text{fragmentos}(ts, k) == f(ts, k)$,
+y de ahí que si $t \ge k$ se devuelven $t - k + 1$ fragmentos.
+
+#### Los llamados con un ejemplo
+
+Con $ts = \langle a, b, c, d \rangle$ y $k = 2$, escribiendo $f(abcd)$ por el
+llamado:
+
+```math
+\begin{aligned}
+f(abcd) &\to [a,b] +: f(bcd) \\
+&\to [a,b] +: ([b,c] +: f(cd)) \\
+&\to [a,b] +: ([b,c] +: ([c,d] +: f(d))) \\
+&\to [a,b] +: ([b,c] +: ([c,d] +: \langle\rangle)) \\
+&\to \langle [a,b], [b,c], [c,d] \rangle
+\end{aligned}
+```
+
+### Casos de prueba
+
+| Prueba | Entrada | Resultado esperado | Qué comprueba |
+|---|---|---|---|
+| contrato | `<a, b, c, d>`, $k = 2$ | `<[a,b], [b,c], [c,d]>` | las ventanas consecutivas, en orden |
+| propia | `<hola>`, $k = 2$ | `Vector()` | menos de $k$ palabras |
+| propia | `Vector()`, $k = 2$ | `Vector()` | documento vacío |
+| propia | `<hola, mundo>`, $k = 2$ | `<[hola,mundo]>` | el borde $t = k$: un solo fragmento |
+| propia | cinco palabras, $k = 3$ | 3 fragmentos | la cantidad $t - k + 1$ |
+| propia | `<x, y, z>`, $k = 1$ | `<[x], [y], [z]>` | con $k = 1$ cada palabra es un fragmento |
+
+---
+
 ## 6. `jaccard`
 
 ```scala
@@ -660,3 +750,249 @@ Con `detectarDirecto` y con `detectarConIndice`, cada una con sus cinco:
 | propia | `[x,y,z]`, `[x,y,w]`, `[p,q,r]`, $k = 2$, $\tau = 0.3$ | `Vector((0,1,1/3))` | solo la pareja con un fragmento en común (en la del índice, además, `==` a la directa) |
 | propia | tres documentos `[x,y]`, $k = 2$, $\tau = 0.5$, $p = 2$ | `Vector((0,1,1.0), (0,2,1.0))` | trunca a $p$ y desempata por posición |
 | propia | `[x,y]`, `[p,q]`, `[m,n]`, $k = 2$, $\tau = 0.1$ | `Vector()` | sin fragmentos en común no se reporta nada |
+
+---
+
+## 13. `huellasPar`
+
+```scala
+def huellasPar(c: Corpus, k: Int): Vector[Huella] = {
+  val (izquierda, derecha) = c.splitAt(c.length / 2)
+  val (hsIzquierda, hsDerecha) =
+    parallel(huellas(izquierda, k), huellas(derecha, k))
+  hsIzquierda ++ hsDerecha
+}
+```
+
+### Especificación
+
+$f(c, k) = \text{huellas}(c, k)$, para todo corpus $c$ y todo $k \ge 1$.
+
+En las funciones paralelas se usa que `parallel(a, b)` devuelve el par
+$(a, b)$: como `a` y `b` no tienen efectos y trabajan sobre datos inmutables,
+el valor de cada una no depende de cuál se ejecute primero.
+
+### Argumento de corrección
+
+Sean $`c_1`$ y $`c_2`$ las dos mitades. Por definición de `splitAt`,
+$`c = c_1 {+\!+} c_2`$. Como `huellas` es un `map`, y `map` se distribuye sobre
+la concatenación:
+
+```math
+\begin{aligned}
+\text{huellasPar}(c, k) &= \text{huellas}(c_1, k) {+\!+} \text{huellas}(c_2, k) \\
+&= \text{huellas}(c_1 {+\!+} c_2, k) = \text{huellas}(c, k)
+\end{aligned}
+```
+
+Vale también cuando $|c| \le 1$: una de las mitades queda vacía y su resultado
+es $\langle\rangle$, neutro de la concatenación.
+
+### Casos de prueba
+
+| Prueba | Entrada | Resultado esperado | Qué comprueba |
+|---|---|---|---|
+| contrato | ejemplos 1 y 2, $k = 3$ | `== huellas(c, 3)` | coincide con la secuencial |
+| propia | `Vector()` | `Vector()` | corpus vacío |
+| propia | un documento `[x,y]`, $k = 2$ | `Vector({[x,y]})` | mitad izquierda vacía |
+| propia | tres documentos de una palabra, $k = 1$ | las tres huellas en orden | conserva el orden con mitades desiguales |
+| propia | el documento del medio tiene menos de $k$ palabras | su huella vacía, en la posición 1 | no se pierde ni se corre una huella vacía |
+| propia | 25 documentos al azar, $k = 3$ | `== huellas(corpus, 3)` | coincide en una entrada grande |
+
+---
+
+## 14. `similitudesPar`
+
+```scala
+def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja],
+                   corte: Int): Vector[Medicion] = {
+  if (ps.length < corte || ps.length < 2) similitudes(hs, ps)
+  else {
+    val (izquierda, derecha) = ps.splitAt(ps.length / 2)
+    val (msIzquierda, msDerecha) = parallel(
+      similitudesPar(hs, izquierda, corte),
+      similitudesPar(hs, derecha, corte))
+    msIzquierda ++ msDerecha
+  }
+}
+```
+
+### Especificación
+
+$f(hs, ps) = \text{similitudes}(hs, ps)$ para todo `corte` entero, con los
+índices de `ps` válidos en `hs`. El orden de las mediciones es el de `ps`.
+
+### Argumento de corrección
+
+Por inducción fuerte sobre $n = |ps|$.
+
+**Caso base:** $n < \text{corte}$ o $n < 2$. El programa devuelve
+`similitudes(hs, ps)`, que es $f(hs, ps)$.
+
+**Paso de inducción:** $n \ge \text{corte}$ y $n \ge 2$. Se parte
+$`ps = ps_1 {+\!+} ps_2`$ con $`|ps_1| = \lfloor n/2 \rfloor`$ y
+$`|ps_2| = \lceil n/2 \rceil`$. Como $n \ge 2$, las dos mitades cumplen
+$`1 \le |ps_i| < n`$. La hipótesis de inducción dice que
+$`\text{similitudesPar}(hs, ps_i, \text{corte}) = \text{similitudes}(hs, ps_i)`$.
+Como `similitudes` es un `map` sobre las parejas:
+
+```math
+\begin{aligned}
+\text{similitudesPar}(hs, ps, \text{corte})
+&= \text{similitudes}(hs, ps_1) {+\!+} \text{similitudes}(hs, ps_2) \\
+&= \text{similitudes}(hs, ps_1 {+\!+} ps_2) = \text{similitudes}(hs, ps)
+\end{aligned}
+```
+
+**Terminación:** en cada llamado recursivo $n$ disminuye y se mantiene
+$n \ge 1$, y con $n < 2$ siempre se llega al caso base, sin importar el valor
+de `corte`. Sin la condición $n < 2$, con $\text{corte} \le 1$ un vector de una
+pareja se partiría en uno vacío y otro de una pareja, y no terminaría.
+
+Concluimos que
+$\forall hs, ps, \text{corte} : \text{similitudesPar}(hs, ps, \text{corte}) == \text{similitudes}(hs, ps)$.
+
+#### Los llamados con un ejemplo
+
+Con `hs = <{[sol]}, {[sol],[luna]}, {[luna]}>` y `corte = 2`:
+
+```math
+\begin{aligned}
+S(\langle (0,1), (0,2), (1,2) \rangle)
+&\to S(\langle (0,1) \rangle) {+\!+} S(\langle (0,2), (1,2) \rangle) \\
+&\to \langle (0,1,0.5) \rangle {+\!+} (S(\langle (0,2) \rangle) {+\!+} S(\langle (1,2) \rangle)) \\
+&\to \langle (0,1,0.5) \rangle {+\!+} \langle (0,2,0.0), (1,2,0.5) \rangle \\
+&\to \langle (0,1,0.5), (0,2,0.0), (1,2,0.5) \rangle
+\end{aligned}
+```
+
+### Casos de prueba
+
+| Prueba | Entrada | Resultado esperado | Qué comprueba |
+|---|---|---|---|
+| contrato | ejemplo 2, cortes 1 y 100 | `== similitudes(hs, ps)` | coincide y conserva el orden |
+| propia | sin parejas, `corte = 0` | `Vector()` | termina con el vector vacío |
+| propia | una pareja, `corte = 1` | `Vector((0,1,0.5))` | no sigue dividiendo una sola pareja |
+| propia | `(1,2)`, `(0,2)`, `(0,1)`, `corte = 1` | las tres mediciones en ese orden | respeta el orden al dividir hasta el fondo |
+| propia | `corte` igual al número de parejas | `== similitudes(hs, ps)` | el borde: no es menor que el corte, así que divide una vez |
+| propia | 25 documentos con copias, `corte = 8` | `== similitudes(hs, ps)` | coincide con varios niveles de división |
+
+---
+
+## 15. `fusionar`
+
+```scala
+def fusionar(i1: Indice, i2: Indice): Indice = {
+  i2.foldLeft(i1) { case (acumulado, (fragmento, documentos)) =>
+    val anteriores = acumulado.getOrElse(fragmento, Set.empty[Int])
+    acumulado.updated(fragmento, anteriores ++ documentos)
+  }
+}
+```
+
+### Especificación
+
+Escribimos $I[F]$ para el conjunto que el índice $I$ asocia a $F$, y
+$I[F] = \emptyset$ si $F$ no es clave. El resultado tiene como claves las de
+$`i_1`$ y las de $`i_2`$, y para cada una:
+
+```math
+f(i_1, i_2)[F] = i_1[F] \cup i_2[F]
+```
+
+### Argumento de corrección
+
+Sean $`e_1, \ldots, e_m`$ las entradas de $`i_2`$, con $`e_j = (F_j, D_j)`$, en el
+orden en que `foldLeft` las recorra, y $`A_j`$ el acumulado después de $j$
+entradas. Como $`i_2`$ es un mapa, los $`F_j`$ son distintos.
+
+**Invariante:** $`A_j[F] = i_1[F] \cup D_l`$ si $`F = F_l`$ con $l \le j$, y
+$`A_j[F] = i_1[F]`$ en otro caso. Las claves de $`A_j`$ son las de $`i_1`$ más
+$`F_1, \ldots, F_j`$.
+
+- **Inicio:** $`A_0 = i_1`$, y se cumple.
+- **Paso:** $`A_{j+1}`$ es $`A_j`$ cambiando solo la clave $`F_{j+1}`$, que recibe
+  $`A_j[F_{j+1}] \cup D_{j+1}`$. Como $`F_{j+1}`$ no se había procesado,
+  $`A_j[F_{j+1}] = i_1[F_{j+1}]`$. Las demás claves no cambian, así que el
+  invariante se mantiene.
+- **Final:** $`A_m[F] = i_1[F] \cup i_2[F]`$ para todo $F$.
+
+El resultado no depende del orden en que se recorra $`i_2`$, porque cada entrada
+cambia una clave distinta. Además, como la unión es conmutativa y asociativa,
+$`\text{fusionar}(i_1, i_2) = \text{fusionar}(i_2, i_1)`$.
+
+### Casos de prueba
+
+| Prueba | Entrada | Resultado esperado | Qué comprueba |
+|---|---|---|---|
+| contrato | `g` en los dos, `h` en uno; y un índice vacío a la derecha | `g → {0,2}`, `h → {1}`; `i1` | une los conjuntos y el vacío es neutro |
+| propia | dos índices vacíos | `Map()` | caso vacío |
+| propia | vacío a la izquierda | el índice derecho | el vacío también es neutro a la izquierda |
+| propia | sin fragmentos en común | las dos entradas | no pierde claves |
+| propia | `sol → {0}` y `sol → {0,3}` | `sol → {0,3}` | una posición repetida no se duplica |
+| propia | los mismos dos índices en los dos órdenes | resultados iguales | es conmutativa |
+
+---
+
+## 16. `indiceInvertidoPar`
+
+```scala
+def indiceInvertidoPar(hs: Vector[Huella]): Indice = {
+  val mitad = hs.length / 2
+  val (izquierda, derecha) = hs.splitAt(mitad)
+  val (idxIzquierda, idxDerecha) = parallel(
+    indiceInvertido(izquierda),
+    indiceInvertido(derecha).map { case (fragmento, documentos) =>
+      (fragmento, documentos.map(posicion => posicion + mitad))
+    })
+  fusionar(idxIzquierda, idxDerecha)
+}
+```
+
+### Especificación
+
+$f(hs) = \text{indiceInvertido}(hs)$: cada fragmento queda asociado al conjunto
+de posiciones del vector completo donde aparece.
+
+### Argumento de corrección
+
+Sea $m = \lfloor n/2 \rfloor$, de modo que
+$`hs = \langle H_0, \ldots, H_{m-1} \rangle {+\!+} \langle H_m, \ldots, H_{n-1} \rangle`$.
+
+**Mitad izquierda.** Por la especificación de `indiceInvertido` (ver 9), como
+sus posiciones coinciden con las del vector completo:
+
+```math
+\text{idxIzquierda}[F] = \{\, i \mid 0 \le i < m,\ F \in H_i \,\}
+```
+
+**Mitad derecha.** La huella en la posición $j$ de esta mitad es $`H_{j+m}`$.
+`indiceInvertido` entrega $`\{\, j \mid 0 \le j < n - m,\ F \in H_{j+m} \,\}`$.
+El `map` conserva las claves, así que no se pierde ni se mezcla ninguna
+entrada, y suma $m$ a cada posición. Con $i = j + m$:
+
+```math
+\text{idxDerecha}[F] = \{\, i \mid m \le i < n,\ F \in H_i \,\}
+```
+
+**Fusión.** Por la especificación de `fusionar` (ver 15):
+
+```math
+\text{idxIzquierda}[F] \cup \text{idxDerecha}[F]
+= \{\, i \mid 0 \le i < n,\ F \in H_i \,\}
+```
+
+y las claves son los fragmentos que aparecen en alguna de las dos mitades, es
+decir, en $`\bigcup H_i`$. Concluimos que
+$\forall hs : \text{indiceInvertidoPar}(hs) == \text{indiceInvertido}(hs)$.
+
+### Casos de prueba
+
+| Prueba | Entrada | Resultado esperado | Qué comprueba |
+|---|---|---|---|
+| contrato | huellas de los ejemplos 1 y 2 | `== indiceInvertido(hs)` | coincide con la secuencial |
+| propia | `Vector()` | `Map()` | sin huellas |
+| propia | una huella `{[a]}` | `[a] → {0}` | mitad izquierda vacía |
+| propia | cuatro huellas distintas | `a→{0}`, `b→{1}`, `c→{2}`, `d→{3}` | el desplazamiento de la mitad derecha |
+| propia | `[x]` en las posiciones 0, 2 y 4 | `[x] → {0,2,4}`, `[y] → {3}` | une un fragmento que está en las dos mitades |
+| propia | 21 documentos al azar | `== indiceInvertido(hs)` | coincide en una entrada grande e impar |

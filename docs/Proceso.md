@@ -1,6 +1,7 @@
 # Informe de proceso
 
-Este informe muestra cómo se ejecuta cada función de la solución secuencial,
+Este informe muestra cómo se ejecutan las funciones de las soluciones
+secuencial y paralela,
 llamado por llamado e iteración por iteración, y en qué operaciones la
 traduce el compilador.
 
@@ -185,6 +186,70 @@ flowchart LR
     C -->|"StringOps.split(' ')"| D["'' · expecto · patronum"]
     D -->|"ArrayOps.filter"| E["expecto · patronum"]
     E -->|"wrapRefArray.toVector"| F["Vector(expecto, patronum)"]
+```
+
+---
+
+## `fragmentos`
+
+```scala
+def fragmentos(ts: Vector[String], k: Int): Vector[Fragmento] = {
+  if (ts.length < k) Vector()
+  else ts.take(k) +: fragmentos(ts.tail, k)
+}
+```
+
+`fragmentos` es una función con **recursión lineal**: cada llamado hace a lo
+sumo un llamado recursivo, con una palabra menos. No es de cola, porque cuando
+ese llamado vuelve todavía falta agregar al frente el fragmento `ts.take(k)`.
+El caso base es un vector con menos de `k` palabras.
+
+#### Pila de llamados con `fragmentos(Vector("a", "b", "c", "d"), 2)`
+
+`f(abcd)` abrevia `fragmentos(Vector(a, b, c, d), 2)`. Cada marco que espera
+guarda el fragmento que va a agregar al frente. La cima de la pila está arriba.
+
+La pila crece (pasos 1 a 4):
+
+```mermaid
+flowchart LR
+    subgraph P1["Paso 1"]
+        a1["f(abcd) · guarda [a,b]"]
+    end
+    subgraph P2["Paso 2"]
+        direction BT
+        b1["f(abcd) · [a,b]"] --- b2["f(bcd) · [b,c]"]
+    end
+    subgraph P3["Paso 3"]
+        direction BT
+        c1["f(abcd) · [a,b]"] --- c2["f(bcd) · [b,c]"] --- c3["f(cd) · [c,d]"]
+    end
+    subgraph P4["Paso 4"]
+        direction BT
+        d1["f(abcd) · [a,b]"] --- d2["f(bcd) · [b,c]"] --- d3["f(cd) · [c,d]"] --- d4["f(d) · caso base"]
+    end
+    P1 --> P2 --> P3 --> P4
+```
+
+La pila se recoge (pasos 5 a 8):
+
+```mermaid
+flowchart LR
+    subgraph P5["Paso 5"]
+        direction BT
+        e1["f(abcd) · [a,b]"] --- e2["f(bcd) · [b,c]"] --- e3["f(cd) · recibe ⟨ ⟩"]
+    end
+    subgraph P6["Paso 6"]
+        direction BT
+        f1["f(abcd) · [a,b]"] --- f2["f(bcd) · recibe ⟨[c,d]⟩"]
+    end
+    subgraph P7["Paso 7"]
+        g1["f(abcd) · recibe ⟨[b,c], [c,d]⟩"]
+    end
+    subgraph P8["Paso 8"]
+        h1["pila vacía: ⟨[a,b], [b,c], [c,d]⟩"]
+    end
+    P5 --> P6 --> P7 --> P8
 ```
 
 ---
@@ -792,6 +857,120 @@ sequenceDiagram
     D->>R: ranking(mediciones, 0.3, 5)
     R-->>D: Vector((0,1,1/3))
 ```
+
+---
+
+## Punto 3.1: `huellasPar`
+
+```scala
+def huellasPar(c: Corpus, k: Int): Vector[Huella] = {
+  val (izquierda, derecha) = c.splitAt(c.length / 2)
+  val (hsIzquierda, hsDerecha) =
+    parallel(huellas(izquierda, k), huellas(derecha, k))
+  hsIzquierda ++ hsDerecha
+}
+```
+
+`huellasPar` no es recursiva. Pasa como tarea a `parallel` la función
+`huellas`, que usa la función de alto orden `map`: cada mitad del corpus se
+resume por separado y los resultados se concatenan en el orden del corpus.
+
+---
+
+## Punto 3.2: `similitudesPar`
+
+```scala
+def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja],
+                   corte: Int): Vector[Medicion] = {
+  if (ps.length < corte || ps.length < 2) similitudes(hs, ps)
+  else {
+    val (izquierda, derecha) = ps.splitAt(ps.length / 2)
+    val (msIzquierda, msDerecha) = parallel(
+      similitudesPar(hs, izquierda, corte),
+      similitudesPar(hs, derecha, corte))
+    msIzquierda ++ msDerecha
+  }
+}
+```
+
+`similitudesPar` es una **recursión de árbol** con dividir y vencer: cada
+llamado que no es caso base hace dos. No es de cola, porque al volver falta
+concatenar. El caso base usa `similitudes`, que aplica `map` a las parejas. La
+condición `ps.length < 2` evita que con `corte = 1` una sola pareja se siga
+partiendo sin terminar.
+
+#### Pila de llamados en cada paso
+
+Ejemplo: `hs = <{[sol]}, {[sol],[luna]}, {[luna]}>`,
+`ps = <(0,1), (0,2), (1,2)>` y `corte = 2`. Los llamados son:
+
+- `S0`: las tres parejas. Se divide.
+- `S1`: `(0,1)`. Caso base.
+- `S2`: `(0,2)` y `(1,2)`. Se divide.
+- `S3`: `(0,2)`. Caso base.
+- `S4`: `(1,2)`. Caso base.
+
+`parallel(a, b)` crea una tarea con `b` y evalúa `a` en el hilo actual, así que
+cada tarea tiene su propia pila. El momento en que se ejecuta cada tarea lo
+decide el `ForkJoinPool`; este es un orden posible. En cada pila, el último
+llamado escrito es la cima.
+
+Pasos 1 a 5, las pilas crecen:
+
+```mermaid
+flowchart TD
+    P1["Paso 1<br/>hilo inicial: S0"]
+    P2["Paso 2<br/>hilo inicial: S0, S1<br/>T1: pendiente"]
+    P3["Paso 3: S1 devuelve ⟨(0,1,0.5)⟩<br/>hilo inicial: S0<br/>T1: pendiente"]
+    P4["Paso 4<br/>hilo inicial: S0<br/>T1: S2"]
+    P5["Paso 5<br/>hilo inicial: S0<br/>T1: S2, S3<br/>T2: pendiente"]
+    P1 --> P2 --> P3 --> P4 --> P5
+```
+
+Pasos 6 a 10, las pilas se recogen:
+
+```mermaid
+flowchart TD
+    P6["Paso 6: S3 devuelve ⟨(0,2,0.0)⟩<br/>hilo inicial: S0<br/>T1: S2<br/>T2: pendiente"]
+    P7["Paso 7<br/>hilo inicial: S0<br/>T1: S2<br/>T2: S4"]
+    P8["Paso 8: S4 devuelve ⟨(1,2,0.5)⟩<br/>hilo inicial: S0<br/>T1: S2<br/>T2: vacía"]
+    P9["Paso 9: S2 concatena y devuelve ⟨(0,2,0.0), (1,2,0.5)⟩<br/>hilo inicial: S0<br/>T1: vacía"]
+    P10["Paso 10: S0 concatena y devuelve ⟨(0,1,0.5), (0,2,0.0), (1,2,0.5)⟩<br/>hilo inicial: vacía"]
+    P6 --> P7 --> P8 --> P9 --> P10
+```
+
+Cada llamado parte el vector por la mitad, así que la profundidad de la pila
+crece como $\log_2 |ps|$.
+
+---
+
+## Punto 3.3: `fusionar` e `indiceInvertidoPar`
+
+```scala
+def fusionar(i1: Indice, i2: Indice): Indice = {
+  i2.foldLeft(i1) { case (acumulado, (fragmento, documentos)) =>
+    val anteriores = acumulado.getOrElse(fragmento, Set.empty[Int])
+    acumulado.updated(fragmento, anteriores ++ documentos)
+  }
+}
+
+def indiceInvertidoPar(hs: Vector[Huella]): Indice = {
+  val mitad = hs.length / 2
+  val (izquierda, derecha) = hs.splitAt(mitad)
+  val (idxIzquierda, idxDerecha) = parallel(
+    indiceInvertido(izquierda),
+    indiceInvertido(derecha).map { case (fragmento, documentos) =>
+      (fragmento, documentos.map(posicion => posicion + mitad))
+    })
+  fusionar(idxIzquierda, idxDerecha)
+}
+```
+
+Ninguna de las dos es recursiva. `fusionar` usa la función de alto orden
+`foldLeft`: parte de `i1` y le agrega una por una las entradas de `i2`, creando
+un mapa nuevo en cada paso. `indiceInvertidoPar` indexa cada mitad en una rama
+de `parallel`, y en la derecha usa `map` para sumar `mitad` a cada posición,
+porque esa mitad se indexa desde cero.
 
 ---
 
