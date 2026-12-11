@@ -666,13 +666,13 @@ El número total de parejas es: $N = \frac{n(n - 1)}{2}$
 
 La similitud entre dos documentos se calcula mediante el índice de Jaccard:
 
-$
-J(A, B)=
+$$
+J(A,B)=
 \begin{cases}
 \dfrac{|A\cap B|}{|A\cup B|}, & A\cup B\neq\emptyset \\
-0, & A\cup B = \emptyset
+0, & A\cup B=\emptyset
 \end{cases}
-$
+$$
 
 - $A, B$: Huellas que se comparan 
 - $J(A, B)$: Índice de similitud de Jaccard entre dos huellas
@@ -732,13 +732,13 @@ La función `ranking` realiza tres operaciones:
 
 Por el teorema de correctitud de `ranking`, estas operaciones cumplen su especificación. Entonces:
 
-$
+$$
 \begin{aligned}
 P_{\text{detectarDirecto}}(c, k, \tau, p)
 & = ranking(M, \tau, p)\\
 & = f(c, k, \tau, p)
 \end{aligned}
-$
+$$
 
 Por lo tanto, `detectarDirecto` cumple su especificación.
 
@@ -847,13 +847,13 @@ Por la correctitud de `similitudes`, se obtiene: $similitudes(hs, P_C) = M_C$
 
 Por la correctitud de `ranking`:
 
-$
+$$
 \begin{aligned}
-P_{\text{detectarConIndice}}(c, k, \tau, p)
-& = ranking(M_C, \tau, p)\\
-& = f(c, k, \tau, p)
+P_{\mathrm{detectarConIndice}}(c,k,\tau,p)
+&= \mathrm{ranking}(M_C,\tau,p) \\
+&= f(c,k,\tau,p)
 \end{aligned}
-$
+$$
 
 Por lo tanto, `detectarConIndice` cumple su especificación.
 
@@ -1024,7 +1024,7 @@ $map(f, A\mathbin{++}B) = map(f, A)\mathbin{++}map(f, B)$
 
 Por tanto:
 
-$
+$$
 \begin{aligned}
 P_{\text{similitudesPar}}(hs, ps, corte)
 & = mIzq\mathbin{++}mDer\\
@@ -1032,7 +1032,7 @@ P_{\text{similitudesPar}}(hs, ps, corte)
 & = similitudes(hs, izq\mathbin{++}der)\\
 & = similitudes(hs, ps)
 \end{aligned}
-$
+$$
 
 - $P_{\text{similitudesPar}}$: Implementación del cálculo paralelo de similitudes 
 
@@ -1169,17 +1169,18 @@ La función `fusionar` debe construir un nuevo índice que contenga todos los fr
 uno de los dos índices, realizando la unión de los conjuntos de documentos asociados a cada fragmento. Se define 
 la función auxiliar:
 
-$
-D(I, g)=
+$$
+D(I,g)=
 \begin{cases}
-I(g), & g\in\operatorname{dom}(I)\\
-\emptyset, & g\notin\operatorname{dom}(I)
+I(g), & g \in \mathrm{dom}(I) \\
+\varnothing, & g \notin \mathrm{dom}(I)
 \end{cases}
-$
+$$
 
 - $D(I, g)$: Función auxiliar que devuelve los documentos asociados a un fragmento o el conjunto vacío si este no existe
 
-El dominio del índice resultante es: $\operatorname{dom}(I)=\operatorname{dom}(I_1)\cup\operatorname{dom}(I_2)$
+El dominio del índice resultante es: $\mathrm{dom}(I)=\mathrm{dom}(I_1)\cup\mathrm{dom}(I_2)$
+
 Para cada fragmento $g$ de dicho dominio: $I(g) = D(I_1, g)\cup D(I_2, g)$
 
 - $\cup$: Reúne los elementos de dos conjuntos
@@ -1232,7 +1233,8 @@ Sea $E_r$ el mapa formado por las primeras $r$ entradas procesadas de $I_2$, seg
 #### Invariante
 
 Después de procesar $r$ entradas, el acumulador contiene el índice unido con las entradas procesadas.
-$\operatorname{dom}(acc_r) = \operatorname{dom}(I_1)\cup\operatorname{dom}(E_r)$
+
+$\mathrm{dom}(acc_r)=\mathrm{dom}(I_1)\cup\mathrm{dom}(E_r)$
 
 Para cada fragmento $g$: $D(acc_r, g) = D(I_1, g)\cup D(E_r, g)$
 
@@ -1248,11 +1250,13 @@ Entonces: $D(acc_0, g) = D(I_1, g)\cup\emptyset=D(I_1, g)$
 
 Además, el dominio del acumulador inicial cumple:
 
-$
-\operatorname{dom}(acc_0)
-= \operatorname{dom}(I_1)
-= \operatorname{dom}(I_1)\cup\operatorname{dom}(E_0)
-$
+$$
+\begin{aligned}
+\mathrm{dom}(acc_0)
+&=\mathrm{dom}(I_1)\\
+&=\mathrm{dom}(I_1)\cup\mathrm{dom}(E_0)
+\end{aligned}
+$$
 
 Esto se cumple porque todavía no se ha procesado ninguna entrada del segundo índice
 
@@ -1271,7 +1275,7 @@ Se presentan dos casos:
 
 ##### Caso 1: El fragmento existe en el acumulador
 
-$f\in\operatorname{dom}(acc_r)$
+$f\in\mathrm{dom}(acc_r)$
 
 - $acc_r$: Estado del acumulador después de procesar $r$ entradas
 
@@ -1279,7 +1283,7 @@ La función realiza la unión: $acc_{r + 1}(f) = acc_r(f)\cup ds$
 
 ##### Caso 2: El fragmento no existe en el acumulador
 
-$f\notin\operatorname{dom}(acc_r)$
+$g\notin\mathrm{dom}(acc_r)$
 
 La función `docs` devuelve el conjunto vacío $acc_{r + 1}(f) = \emptyset\cup ds = ds$
 Para los demás fragmentos, el acumulador conserva sus asociaciones
@@ -1294,7 +1298,7 @@ Por lo tanto, el invariante se conserva
 
 Cuando se han procesado todas las entradas del segundo índice: $E_r = I_2$
 Por el invariante: $D(acc_r, g) = D(I_1, g)\cup D(I_2, g)$
-El dominio resultante es: $\operatorname{dom}(acc_r) = \operatorname{dom}(I_1)\cup\operatorname{dom}(I_2)$
+El dominio resultante es: $\mathrm{dom}(acc_r)=\mathrm{dom}(I_1)\cup\mathrm{dom}(I_2)$
 
 Por lo tanto, `fusionar` cumple su especificación.
 
@@ -1358,10 +1362,10 @@ La función `indiceInvertidoPar` debe construir el índice invertido dividiendo 
 mitades que se procesan en paralelo. 
 
 El dominio del índice está formado por los fragmentos presentes en alguna huella: 
-$\operatorname{dom}(I) = \{g\mid\exists i:g\in H_i\}$
+$\mathrm{dom}(I)=\{g\mid \exists i,\ 0\leq i<n \land g\in H_i\}$
 
 - $\exists$: Existe al menos un elemento
-- $\operatorname{dom}(I)$: Conjunto de claves de un mapa
+- $\mathrm{dom}(I)$: Conjunto de claves de un mapa
 
 Para cada fragmento $I(g) = \{i\mid0\leq i < n\land g\in H_i\}$ se desea demostrar 
 $indiceInvertidoPar(hs) = indiceInvertido(hs)$
@@ -1435,8 +1439,11 @@ $j\mapsto j + m$, la implementación usa:
 ds.map(d => d + m)
 ```
 
-- El índice derecho desplazado queda definido como: $I'_{der}(g) = \{j + m\mid j\in I_{der}(g)\}$
-- Sustituyendo la definición del índice derecho: $I'_{der}(g) = \{i\mid m\leq i < n\land g\in H_i\}$
+El índice derecho desplazado queda definido como:
+
+$$I'_{der}(g) = \{j+m \mid j \in I_{der}(g)\}$$
+  
+Sustituyendo la definición del índice derecho: $I'_{der}(g) = \{i \mid m \leq i < n \land g \in H_i\}$
 
 #### Paso 4: Fusión de los índices
 
@@ -1446,13 +1453,13 @@ $I(g) = I_{izq}(g)\cup I'_{der}(g)$
 
 Sustituyendo:
 
-$
+$$
 \begin{aligned}
-I(g)=
-&\{i\mid0\leq i<m\land g\in H_i\}\\
-&\cup\{i\mid m\leq i<n\land g\in H_i\}
+I(g)
+&= \{i \mid 0 \leq i < m \land g \in H_i\} \\
+&\quad \cup \{i \mid m \leq i < n \land g \in H_i\}
 \end{aligned}
-$
+$$
 
 Al unir ambos intervalos: $I(g) = \{i\mid0\leq i < n\land g\in H_i\}$
 
@@ -1460,11 +1467,9 @@ Al unir ambos intervalos: $I(g) = \{i\mid0\leq i < n\land g\in H_i\}$
 
 Por la demostración de `fusionar`, el dominio resultante es:
 
-$
-\operatorname{dom}(I)=
-\operatorname{dom}(I_{izq})\cup
-\operatorname{dom}(I'_{der})
-$
+$$
+\mathrm{dom}(I)=\mathrm{dom}(I_{\mathrm{izq}})\cup\mathrm{dom}(I_{\mathrm{der}})
+$$
 
 Por lo tanto, el índice contiene exactamente los fragmentos presentes en alguna de las huellas del corpus
 
@@ -1608,13 +1613,13 @@ Por lo tanto, ambas versiones generan el mismo vector $P_C$
 La función `ranking` recibe las mismas mediciones, el mismo umbral $\tau$ y el mismo tope $p$. Por la 
 correctitud de `ranking`:
 
-$
+$$
 \begin{aligned}
 P_{\text{detectarConIndicePar}}(c, k, \tau, p, corte)
 & = ranking(M_C,\tau,p)\\
 & = P_{\text{detectarConIndice}}(c, k, \tau, p)
 \end{aligned}
-$
+$$
 
 - $P_{\text{detectarConIndicePar}}$: Implementación de la solución paralela con índice
 
@@ -1626,13 +1631,13 @@ Se concluye que `detectarConIndicePar` cumple su especificación y produce el mi
 
 Por la demostración de `detectarConIndice`, para todo umbral $\tau > 0$:
 
-$
+$$
 \begin{aligned}
 detectarConIndicePar(c,k,\tau,p,corte)
 &= detectarConIndice(c,k,\tau,p)\\
 &= detectarDirecto(c,k,\tau,p)
 \end{aligned}
-$
+$$
 
 Por lo tanto, las soluciones producen el mismo resultado siempre que $\tau > 0$, bajo las precondiciones establecidas
 
@@ -1641,12 +1646,12 @@ Por lo tanto, las soluciones producen el mismo resultado siempre que $\tau > 0$,
 El parámetro `corte` determina cuándo `similitudesPar` deja de dividir el problema y ejecuta la versión secuencial. 
 Sin embargo, no modifica las parejas candidatas ni sus similitudes. Por lo tanto:
 
-$
+$$
 \begin{aligned}
 &detectarConIndicePar(c, k, \tau, p, corte_1)\\
 & = detectarConIndicePar(c, k, \tau, p, corte_2)
 \end{aligned}
-$
+$$
 
 - $corte_1$: Primer valor de corte usado para comprobar la independencia del resultado
 - $corte_2$: Segundo valor de corte usado para comprobar la independencia del resultado
