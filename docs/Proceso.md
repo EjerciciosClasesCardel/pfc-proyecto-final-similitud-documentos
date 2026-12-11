@@ -1135,17 +1135,17 @@ val colores: Corpus = Vector(
   ("K2", normalizar("rojo verde azul rojo")))
 ```
 
-| Posición | Documento | Huella|
-|---|---|---|
-| 0 | `rojo verde azul` | `Set((rojo verde), (verde azul))` |
-| 1 | `verde azul rojo` | `Set((verde azul), (azul rojo))` |
-| 2 | `rojo verde azul rojo` | `Set((rojo verde), (verde azul), (azul rojo))`|
+| Posición | Documento              | Huella                                         |
+|----------|------------------------|------------------------------------------------|
+| 0        | `rojo verde azul`      | `Set((rojo verde), (verde azul))`              |
+| 1        | `verde azul rojo`      | `Set((verde azul), (azul rojo))`               |
+| 2        | `rojo verde azul rojo` | `Set((rojo verde), (verde azul), (azul rojo))` |
 
-| Paso | Valor |
-|---|---|
+| Paso                 | Valor                                                                                                                                    |
+|----------------------|------------------------------------------------------------------------------------------------------------------------------------------|
 | `entradas` (7 pares) | `((rojo verde),0)`, `((verde azul),0)`, `((verde azul),1)`, `((azul rojo),1)`, `((rojo verde),2)`, `((verde azul),2)`, `((azul rojo),2)` |
-| `groupBy` | 3 grupos, uno por cada fragmento distinto |
-| resultado | `(rojo verde) -> Set(0, 2)`, `(verde azul) -> Set(0, 1, 2)`, `(azul rojo) -> Set(1, 2)` |
+| `groupBy`            | 3 grupos, uno por cada fragmento distinto                                                                                                |
+| resultado            | `(rojo verde) -> Set(0, 2)`, `(verde azul) -> Set(0, 1, 2)`, `(azul rojo) -> Set(1, 2)`                                                  |
 
 Detalle del fragmento `Vector(verde, azul)`: el `for` produce `(Vector(verde, azul), 0)`, `(Vector(verde, azul), 1)` y `(Vector(verde, azul), 2)`. `groupBy` los reúne bajo una sola clave. El `map` interior extrae `0`, `1` y `2`, y `toSet` obtiene `Set(0, 1, 2)`. Así se construye la asociación `Vector(verde, azul) -> Set(0, 1, 2)`.
 
@@ -1267,3 +1267,878 @@ sequenceDiagram
 ## Conclusión 
 
 `detectarDirectoPar` encadena `huellasPar`, `parejas`, `similitudesPar` y `ranking`. Calcula las huellas, mide todas las parejas, y se queda con las que llegan al umbral, ordenadas y limitadas a `p`. Solo `corte` cambia entre la versión paralela y `detectarDirecto`, y únicamente afecta cómo se reparte el trabajo, no el resultado.
+
+
+# `detectarDirecto` 
+
+## Definición del algoritmo
+
+```scala
+def detectarDirecto(c: Corpus, k: Int, umbral: Double,
+                   p: Int): Vector[Medicion] = {
+  val hs = huellas(c, k)
+  ranking(similitudes(hs, parejas(hs.length)), umbral, p)
+}
+```
+
+## Tipo de proceso
+
+`detectarDirecto` no se llama asi mismo, por lo tanto, no es una función recursiva. Su proceso es secuencial 
+primero calcula las huellas con `huellas`, después genera las parejas con `parejas`, calcula sus similitudes con 
+`similitudes` y finalmente organiza los resultados con `ranking`. Esto se conoce como composición de funciones, 
+porque el resultado de una función sirve como entrada de otra. El corpus (documento) original no se modifica
+
+Las funciones de alto orden permiten trabajar con las colecciones sin recorrerlas mediante ciclos imperativos.
+`map` transforma cada documento en su huella o cada pareja en su medición. El `for` con `yield` de `parejas` usa
+`flatMap` y `map` para generar las combinaciones. En `ranking`, `filter` conserva las mediciones que cumplen el 
+umbral, la ordenación por mezcla organiza los resultados y `take` selecciona hasta $p$ mediciones
+
+## Aplicación a un ejemplo
+
+Sea el siguiente corpus de cuatro documentos, con $k = 2$, $\tau = 0.3$ y $p = 5$
+
+```scala
+val c: Corpus = Vector(
+  ("D0", Vector("a", "b", "c")),
+  ("D1", Vector("a", "b", "d")),
+  ("D2", Vector("x", "y", "z")),
+  ("D3", Vector("a", "b", "c"))
+)
+```
+
+Al calcular las huellas de los documentos se obtienen los siguientes conjuntos:
+
+| Documento | Palabras | Huella                     |
+|-----------|----------|----------------------------|
+| $d_0$     | `a b c`  | $H_0 = \{(a, b), (b, c)\}$ |
+| $d_1$     | `a b d`  | $H_1 = \{(a, b), (b, d)\}$ |
+| $d_2$     | `x y z`  | $H_2 = \{(x, y), (y, z)\}$ |
+| $d_3$     | `a b c`  | $H_3 = \{(a, b), (b, c)\}$ |
+
+Cada fragmento, por ejemplo $(a, b)$, representa un `Vector[String]`. Las fracciones de similitud se muestran como 
+valores exactos para facilitar el seguimiento, siendo calculados como `Double`
+
+```mermaid
+graph TD
+    A["detectarDirecto(c, 2, 0.3, 5)"]
+    A --> B["huellas(c, 2): 4 huellas"]
+    B --> C["parejas(4): 6 parejas"]
+    B --> D["similitudes(hs, ps): 6 mediciones"]
+    C --> D
+    D --> E["ranking(ss, 0.3, 5)"]
+    E --> F["Vector de 3 mediciones ordenadas"]
+```
+
+### Paso 1: Cálculo de las huellas
+
+`huellas(c, 2)` genera el vector $hs = \langle H_0, H_1, H_2, H_3\rangle$. El `map` conserva las posiciones del 
+corpus
+
+### Paso 2: Generación de parejas
+
+Para $n = 4$, `parejas(4)` genera $N = \frac{4(4 - 1)}{2} = 6$ parejas. Los bloques que produce el `flatMap` son:
+
+| Valor de $i$ | Resultado del `map` interior  |
+|--------------|-------------------------------|
+| 0            | `Vector((0,1), (0,2), (0,3))` |
+| 1            | `Vector((1,2), (1,3))`        |
+| 2            | `Vector((2,3))`               |
+| 3            | `Vector()`                    |
+
+Al concatenar los bloques se obtiene:
+
+```scala
+Vector((0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3))
+```
+
+### Paso 3: Cálculo de similitudes
+
+`similitudes` recorre el vector mediante `map`. Para cada pareja recupera las dos huellas y ejecuta `jaccard` 
+
+| Pareja  | Intersección      | Tamaño de la unión | Medición    |
+|---------|-------------------|--------------------|-------------|
+| $(0,1)$ | $\{(a,b)\}$       | 3                  | $(0,1,1/3)$ |
+| $(0,2)$ | $\emptyset$       | 4                  | $(0,2,0)$   |
+| $(0,3)$ | $\{(a,b),(b,c)\}$ | 2                  | $(0,3,1)$   |
+| $(1,2)$ | $\emptyset$       | 4                  | $(1,2,0)$   |
+| $(1,3)$ | $\{(a,b)\}$       | 3                  | $(1,3,1/3)$ |
+| $(2,3)$ | $\emptyset$       | 4                  | $(2,3,0)$   |
+
+#### Paso 4: Construcción del ranking
+
+| Operación                                                            | Resultado                                     |
+|----------------------------------------------------------------------|-----------------------------------------------|
+| `filter(m => m._3 >= 0.3)`                                           | `Vector((0,1,1.0/3), (0,3,1.0), (1,3,1.0/3))` |
+| Ordena por similitud de mayor a menor, en caso de empate por índices | `Vector((0,3,1.0), (0,1,1.0/3), (1,3,1.0/3))` |
+| `take(5)`                                                            | Se conservan las tres mediciones              |
+
+### Resultado 
+
+```scala
+Vector((0, 3, 1.0), (0, 1, 1.0 / 3.0), (1, 3, 1.0 / 3.0))
+```
+
+## Análisis del proceso
+
+Para un corpus de $n$ documentos se calcula $n$ huellas y se realiza $N = n(n - 1) / 2$ comparaciones mediante 
+`jaccard`. Esto significa que al aumentar el número de documentos, la cantidad de parejas crece cuadráticamente. 
+Por ejemplo, con 4 documentos hay 6 parejas y con 8 hay 28. El tiempo de cada comparación también depende del tamaño 
+de las huellas. Si $r$ mediciones cumplen el umbral, el algoritmo de ordenación por mezcla realiza $O(r \ log r)$ 
+comparaciones en el caso general, para $r \geq 2$
+
+Como `detectarDirecto` no se llama asi mismo, no genera una pila de llamadas recursivas propia. Sin embargo, 
+algunas de las funciones que usa, como `fragmentos` y las funciones internas de `ranking`, si realizan llamadas 
+recursivas.
+
+## Conclusión
+
+`detectarDirecto` calcula las huellas y compara todas las parejas de documentos, una etapa después de la otra. 
+En el ejemplo se realizan seis comparaciones y tres de ellas cumplen el umbral. Las funciones de alto orden permiten 
+realizar estas operaciones sin modificar el corpus. La principal dificultad de esta solución es que el número 
+de comparaciones crece rápidamente cuando aumenta la cantidad de documentos
+
+
+# `similitudesPar`
+
+## Definición del algoritmo
+
+```scala
+def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja],
+                   corte: Int): Vector[Medicion] = {
+  if (ps.length <= corte || ps.length <= 1) {
+    similitudes(hs, ps)
+  } else {
+    val (izq, der) = ps.splitAt(ps.length / 2)
+    val (mIzq, mDer) = parallel(
+      similitudesPar(hs, izq, corte),
+      similitudesPar(hs, der, corte))
+    mIzq ++ mDer
+  }
+}
+```
+
+## Tipo de proceso 
+
+`similitudesPar` sí se llama así misma, generando asi un proceso recursivo de árbol porque cuando hay más parejas 
+que el valor de `corte` y más de una pareja, divide el vector en dos mitades y realiza una llamada recursiva para 
+cada una. Estas dos llamadas se ejecutan mediante `parallel`. Cuando una rama alcanza el caso base, calcula sus 
+similitudes de forma secuencial, siendo esta estrategia conocida como **divide y vencerás**  
+
+No es recursión de cola, porque después de que las llamadas recursivas terminan todavía falta realizar una 
+operación que es unir los vectores mediante `mIzq ++ mDer`. En el caso base se llama a `similitudes`, que usa `map` 
+para calcular una medición por pareja
+
+## Aplicación a un ejemplo
+
+Se tienen cuatro huellas, seis parejas y `corte = 2`
+
+```scala
+val hs: Vector[Huella] = Vector(
+  Set(Vector("a", "b"), Vector("b", "c")),
+  Set(Vector("a", "b"), Vector("b", "d")),
+  Set(Vector("x", "y"), Vector("y", "z")),
+  Set(Vector("a", "b"), Vector("b", "c"))
+)
+```
+
+```scala
+val ps: Vector[Pareja] = Vector((0, 1), (0, 2), (0, 3),(1, 2), (1, 3), (2, 3))
+```
+
+La llamada inicial es `similitudesPar(hs, ps, 2)`
+
+## Desarrollo del proceso
+
+Abreviamos cada llamada por una letra para mostrar la pila con claridad. Todas reciben el mismo `hs` y el 
+mismo `corte`
+
+| Llamada | Segmento de parejas                   | Cantidad | Acción          |
+|---------|---------------------------------------|----------|-----------------|
+| A       | $(0,1),(0,2),(0,3),(1,2),(1,3),(2,3)$ | 6        | Divide en B y C |
+| B       | $(0,1),(0,2),(0,3)$                   | 3        | Divide en D y E |
+| C       | $(1,2),(1,3),(2,3)$                   | 3        | Divide en F y G |
+| D       | $(0,1)$                               | 1        | `similitudes`   |
+| E       | $(0,2),(0,3)$                         | 2        | `similitudes`   |
+| F       | $(1,2)$                               | 1        | `similitudes`   |
+| G       | $(1,3),(2,3)$                         | 2        | `similitudes`   |
+
+```mermaid
+graph TD
+    A["A: 6 parejas"] -->|parallel| B["B: 3 parejas"]
+    A -->|parallel| C["C: 3 parejas"]
+    B -->|parallel| D["D: (0,1)"]
+    B -->|parallel| E["E: (0,2), (0,3)"]
+    C -->|parallel| F["F: (1,2)"]
+    C -->|parallel| G["G: (1,3), (2,3)"]
+    D --> RD["similitudes: 1/3"]
+    E --> RE["similitudes: 0, 1"]
+    F --> RF["similitudes: 0"]
+    G --> RG["similitudes: 1/3, 0"]
+```
+
+### Pila de llamadas en cada paso
+
+Una pila de llamadas permite observar qué funciones están ejecutándose y cuáles esperan un resultado. En un
+programa paralelo cada hilo tiene su propia pila. Para explicar el ejemplo la tabla muestra las llamadas de cada 
+rama desde la raíz hasta la que se está resolviendo y las operaciones que quedan pendientes. Es una representación 
+lógica de un posible recorrido, no una única pila física de todos los hilos. Las ramas pueden ejecutarse al mismo 
+tiempo o terminar en otro orden 
+
+| Paso | Pila lógica (base → cima) | Operación o retorno                              | Continuación pendiente   |
+|------|---------------------------|--------------------------------------------------|--------------------------|
+| 1    | `A`                       | $6>2$: divide en B y C                           | `B ++ C`                 |
+| 2    | `A → B`                   | $3>2$: divide en D y E                           | `D ++ E`, luego `B ++ C` |
+| 3    | `A → B → D`               | $1\leq2$: caso base                              | `D ++ E`                 |
+| 4    | `A → B → D → similitudes` | Calcula `Vector((0,1,1.0/3))`                    | Retorno de D             |
+| 5    | `A → B`                   | D devuelve $M_D$                                 | Esperar E y concatenar   |
+| 6    | `A → B → E`               | $2\leq2$: caso base                              | `D ++ E`                 |
+| 7    | `A → B → E → similitudes` | Calcula `Vector((0,2,0.0),(0,3,1.0))`            | Retorno de E             |
+| 8    | `A → B`                   | E devuelve $M_E$; B calcula $M_D\mathbin{++}M_E$ | Retorno de B             |
+| 9    | `A`                       | B devuelve $M_B$                                 | Esperar C y concatenar   |
+| 10   | `A → C`                   | $3>2$: divide en F y G                           | `F ++ G`, luego `B ++ C` |
+| 11   | `A → C → F`               | $1\leq2$: caso base                              | `F ++ G`                 |
+| 12   | `A → C → F → similitudes` | Calcula `Vector((1,2,0.0))`                      | Retorno de F             |
+| 13   | `A → C`                   | F devuelve $M_F$                                 | Esperar G y concatenar   |
+| 14   | `A → C → G`               | $2\leq2$: caso base                              | `F ++ G`                 |
+| 15   | `A → C → G → similitudes` | Calcula `Vector((1,3,1.0/3),(2,3,0.0))`          | Retorno de G             |
+| 16   | `A → C`                   | G devuelve $M_G$; C calcula $M_F\mathbin{++}M_G$ | Retorno de C             |
+| 17   | `A`                       | C devuelve $M_C$; A calcula $M_B\mathbin{++}M_C$ | Retorno de A             |
+| 18   | Vacía                     | Se entrega el vector final                       | Ninguna                  |
+
+En la columna de operaciones pendientes `++` significa que todavía falta unir los resultados de las llamadas. 
+Por ejemplo, `D ++ E` indica que B necesita los vectores devueltos por D y E para poder continuar. La tabla 
+explica las dependencias entre las llamadas, no el orden exacto en que la máquina ejecuta los hilos
+
+### Estado de las ramas y combinación de resultados
+
+```mermaid
+graph BT
+    D["D: (0,1,1/3)"] --> B["B: D ++ E"]
+    E["E: (0,2,0), (0,3,1)"] --> B
+    F["F: (1,2,0)"] --> C["C: F ++ G"]
+    G["G: (1,3,1/3), (2,3,0)"] --> C
+    B --> A["A: B ++ C"]
+    C --> A
+```
+
+Al finalizar las ramas se obtienen:
+
+```scala
+// Resultados de B
+Vector((0, 1, 1.0 / 3.0), (0, 2, 0.0), (0, 3, 1.0))
+
+// Resultado de C
+Vector((1, 2, 0.0), (1, 3, 1.0 / 3.0), (2, 3, 0.0))
+```
+
+### Resultado
+
+La llamada inicial concatena ambos vectores y devuelve:
+
+```scala
+Vector(
+    (0, 1, 1.0 / 3.0), (0, 2, 0.0), (0, 3, 1.0),
+    (1, 2, 0.0), (1, 3, 1.0 / 3.0), (2, 3, 0.0)
+)
+```
+
+## Análisis del proceso y efecto de `corte`
+
+Sea $m = |ps|$ la cantidad de parejas y $b = \max(1, corte)$ el tamaño máximo de un segmento que se resuelve 
+sin dividirlo. Si $m\leq b$, se llama a `similitudes`; de lo contrario, el segmento se divide en dos mitades. 
+El total de comparaciones de Jaccard sigue siendo $m$, porque se reparte el trabajo entre las tareas, sin embargo, 
+no se elimina ninguna comparación
+
+La altura del árbol indica cuántas divisiones hay en el camino más largo desde la llamada inicial hasta un caso 
+base. 
+- Si $m\leq b$, la altura es 0 
+- Si $m > b$, la altura es $h=\lceil\log_2(m/b)\rceil$ y este camino contiene $h + 1$ llamadas a `similitudesPar`.
+
+Por ejemplo, con seis parejas y corte de dos, el vector se divide primero en dos segmentos de tres parejas y 
+después en segmentos de una y dos parejas. Esta medida representa la altura del árbol de llamadas, no el tiempo real
+de ejecución ni la memoria usada por todos los hilos
+
+## Aplicación a un ejemplo
+
+| `corte` | Llamadas a `similitudesPar` | Hojas secuenciales | Altura |
+|--------:|----------------------------:|-------------------:|-------:|
+|       1 |                          11 |                  6 |      3 |
+|       2 |                           7 |                  4 |      2 |
+|       4 |                           3 |                  2 |      1 |
+|       8 |                           1 |                  1 |      0 |
+
+Estos valores se obtienen contando las llamadas del árbol (no mide los tiempos), un corte pequeño genera más 
+llamadas y tareas, un corte más grande genera menos divisiones, pero puede dejar menos trabajo para ejecutar en paralelo.
+Como las ramas solo leen las huellas y producen sus propios vectores, no modifican los datos de los demás. 
+
+Cualquiera de las dos ramas puede terminar primero. Sin embargo, los resultados se concatenan siempre de izquierda a 
+derecha, conservando el orden original de las parejas
+
+Además de calcular las similitudes, el programa debe dividir el vector con `splitAt`, coordina las tareas con 
+`parallel` y unir los resultados con `++`. Estas operaciones también consumen tiempo, por eso, generar más tareas 
+no garantiza que el programa sea más rápido
+
+## Conclusión
+
+`similitudesPar` reparte las parejas mediante divide y vencerás. En el ejemplo, de seis parejas con corte de dos 
+se generan siete llamadas, cuatro de ellas correspondientes a caso base, las ramas calculan sus resultados de 
+manera independiente y cuando ambas terminan se unen sus vectores. El corte cambia la cantidad de divisiones, 
+pero no el resultado ni el orden de las mediciones. Para conocer si el reparto reduce el tiempo de ejecución se 
+deben de realizar mediciones
+
+# `detectarConIndice`
+
+## Implementación
+
+```scala
+def detectarConIndice(c: Corpus, k: Int, umbral: Double,
+                     p: Int): Vector[Medicion] = {
+  val hs = huellas(c, k)
+  ranking(similitudes(hs, parejasCandidatas(indiceInvertido(hs))), umbral, p)
+}
+```
+
+## Tipo de proceso
+
+`detectarConIndice` no se llama a sí misma. Ejecuta sus funciones en orden, calcula las huellas, construye el 
+índice invertido, obtiene las parejas candidatas, calcula sus similitudes y organiza el ranking. A diferencia de   
+`detectarDirecto`, solo aplica `jaccard` a las parejas que comparten al menos un fragmento.
+
+
+## Aplicación a un ejemplo
+
+Sea el siguiente corpus de cuatro documentos, con $k = 2$, $\tau = 0.3$ y $p = 5$
+
+```scala
+val c: Corpus = Vector(
+  ("D0", Vector("a", "b", "c")),
+  ("D1", Vector("a", "b", "d")),
+  ("D2", Vector("x", "y", "z")),
+  ("D3", Vector("a", "b", "c"))
+)
+```
+
+Al calcular las huellas de los documentos se obtienen los siguientes conjuntos:
+
+| Documento | Palabras | Huella                     |
+|-----------|----------|----------------------------|
+| $d_0$     | `a b c`  | $H_0 = \{(a, b), (b, c)\}$ |
+| $d_1$     | `a b d`  | $H_1 = \{(a, b), (b, d)\}$ |
+| $d_2$     | `x y z`  | $H_2 = \{(x, y),(y, z)\}$  |
+| $d_3$     | `a b c`  | $H_3 = \{(a, b), (b, c)\}$ |
+
+Cada fragmento ejemplo $(a, b)$, representa un `Vector[String]`. Las fracciones de similitud se muestran como 
+valores exactos para facilitar el seguimiento (se calcula como `Double`)  
+
+## Desarrollo del proceso
+
+```mermaid
+graph TD
+    A["detectarConIndice(c, 2, 0.3, 5)"] --> B["huellas(c, 2)"]
+    B --> C["indiceInvertido(hs)"]
+    C --> D["parejasCandidatas(idx)"]
+    D --> E["similitudes(hs, ps)"]
+    B --> E
+    E --> F["ranking(ss, 0.3, 5)"]
+    F --> G["Vector de 3 mediciones ordenadas"]
+```
+
+### Paso 1: Cálculo de huellas
+
+La llamada `huellas(c, 2)` genera el vector $hs = \langle H_0, H_1, H_2, H_3\rangle$, con las
+cuatro huellas índicadas en el ejemplo
+
+### Paso 2: Construcción del índice invertido
+
+`for` con `yield` genera una pareja formada por cada fragmento y la posición del documento donde aparece. 
+Después, `groupBy` reúne las parejas que tienen el mismo fragmento y `map` obtiene el conjunto de posiciones de cada 
+grupo
+
+| Huella | Entradas generadas         |
+|--------|----------------------------|
+| $H_0$  | $((a, b), 0), ((b, c), 0)$ |
+| $H_1$  | $((a, b), 1), ((b, d), 1)$ |
+| $H_2$  | $((x, y), 2), ((y, z), 2)$ |
+| $H_3$  | $((a, b), 3), ((b, c), 3)$ |
+
+El índice obtenido es:
+
+| Fragmento | Documentos    |
+|-----------|---------------|
+| $(a, b)$  | $\{0, 1,3 \}$ |
+| $(b, c)$  | $\{0, 3\}$    |
+| $(b, d)$  | $\{1\}$       |
+| $(x, y)$  | $\{2\}$       |
+| $(y, z)$  | $\{2\}$       |
+
+### Paso 3: Generación de parejas candidatas
+
+| Fragmento               | Parejas producidas       |
+|-------------------------|--------------------------|
+| $(a, b)$                | $(0, 1), (0, 3), (1, 3)$ |
+| $(b, c)$                | $(0, 3)$                 |
+| $(b,d), (x, y), (y, z)$ | Ninguna                  |
+
+`toSet` elimina la repetición de $(0, 3)$. Luego, se obtiene el mayor valor del segundo índice de las parejas 
+candidatas, que corresponde a $m = 3$. Después, se ejecuta `parejas(m + 1)` y se  filtran las parejas para 
+conservar únicamente las candidatas en orden ascendente según sus índices
+
+```scala
+Vector((0, 1), (0, 3), (1, 3))
+```
+
+### Paso 4: Similitudes y ranking
+
+| Llamada               | Resultado                                        |
+|-----------------------|--------------------------------------------------|
+| `similitudes(hs, ps)` | `Vector((0,1, 1.0/3), (0,3, 1.0), (1,3, 1.0/3))` |
+| `ranking(ss, 0.3, 5)` | `Vector((0,3, 1.0), (0,1, 1.0/3), (1,3, 1.0/3))` |
+
+## Resultado
+
+```scala
+Vector((0, 3, 1.0), (0, 1, 1.0 / 3.0), (1, 3, 1.0 / 3.0))
+```
+
+## Análisis del proceso
+
+| Solución   | Parejas evaluadas con `jaccard` | Resultado del ranking   |
+|------------|--------------------------------:|-------------------------|
+| Directa    |                               6 | 3 mediciones            |
+| Con índice |                               3 | Las mismas 3 mediciones |
+
+Si llamamos $q$ al número de parejas candidatas y $N$ al número total de parejas, se realizan $q$ comparaciones 
+de Jaccard en lugar de $N$, con $0\leq q\leq N$. En el ejemplo sobreviven 3 de las 6 parejas $q/N = 3 / 6 = 0.5$, 
+es decir, el `50%`
+
+Aunque se realizan menos comparaciones de Jaccard, esto no significa que el programa tarde la mitad del tiempo. 
+También debe construir el índice, generar las parejas candidatas y eliminar las repetidas. En esta implementación, 
+`parejasCandidatas` genera `parejas(m + 1)` antes de filtrar las candidatas, por lo que todavía puede recorrer una 
+gran cantidad de parejas a medida que aumenta el número de documentos. Para conocer el ahorro de tiempo real es 
+necesario medir ambas soluciones. 
+
+La función no se llama a sí misma. Sin embargo, durante su ejecución se realiza llamadas recursivas en `fragmentos` y 
+en las funciones internas de `ranking`.
+
+## Conclusión
+
+`detectarConIndice` usa el índice invertido para evitar comparaciones innecesarias. En el ejemplo de seis parejas 
+posibles solo tres comparten fragmentos, por lo que se calcula Jaccard tres veces y se obtiene el mismo ranking que
+con la solución directa. 
+Sin embargo, para saber si esta solución tarda menos tiempo de ejecución, también se debe tener en cuenta el trabajo 
+necesario para construir el índice y generar las parejas candidatas
+
+# `fusionar`
+
+## Implementación
+
+```scala
+def fusionar(i1: Indice, i2: Indice): Indice = {
+  def docs(idx: Indice, f: Fragmento): Set[Int] = {
+    if (idx.contains(f)) {
+      idx(f)
+    } else {
+      Set()
+    }
+  }
+
+  i2.foldLeft(i1) {
+    case (acc, (f, ds)) =>
+      acc + (f -> (docs(acc, f) ++ ds))
+  }
+}
+```
+
+## Tipo de proceso
+
+`fusionar` usa la función de alto orden `foldLeft` para recorrer el segundo índice. Comienza con el primer índice como
+acumulador (`acc`), es decir, como el resultado parcial que se irá construyendo. Por cada entrada del segundo índice, 
+obtiene un nuevo mapa con el fragmento agregado o actualizado. El proceso es secuencial y no modifica los mapas 
+originales.
+
+La función auxiliar `docs` busca el fragmento en el mapa. Si existe, devuelve el conjunto de documentos asociados; 
+si no existe, devuelve un conjunto vacío. No realiza llamadas recursivas
+
+## Aplicación a un ejemplo
+
+Se usa el mismo ejemplo del informe de corrección, en el cual $a$, $b$ y $c$ representan fragmentos de una palabra
+
+```scala
+val  i1: Indice = Map(
+  Vector("a") -> Set(0, 1),
+  Vector("b") -> Set(0)
+)
+
+val i2: Indice = Map(
+  Vector("a") -> Set(1, 2),
+  Vector("c") -> Set(3)
+)
+```
+
+## Desarrollo del proceso
+
+La llamada inicial es `fusionar(i1, i2)`. El orden en que se recorren las entradas de un `Map` no está garantizado
+en general. Para seguir el ejemplo, primero se procesa el fragmento $a$ y después el fragmento $c$. Si se procesan en 
+el orden contrario, se obtiene el mismo mapa final.
+
+| Paso | Entrada procesada  | `docs(acc, f)` | Unión       | Estado del acumulador                                   |
+|------|--------------------|----------------|-------------|---------------------------------------------------------|
+| 0    | Ninguna            | No aplica      | No aplica   | $\{a\mapsto\{0, 1\}, b\mapsto\{0\}\}$                   |
+| 1    | $a\mapsto\{1, 2\}$ | $\{0,1\}$      | $\{0,1,2\}$ | $\{a\mapsto\{0, 1, 2\}, b\mapsto\{0\}\}$                |
+| 2    | $c\mapsto\{3\}$    | $\emptyset$    | $\{3\}$     | $\{a\mapsto\{0, 1, 2\}, b\mapsto\{0\}, c\mapsto\{3\}\}$ |
+
+```mermaid
+graph TD
+    A["Estado inicial: acc = i1"] --> B["docs(acc, a): {0,1}"]
+    B --> C["Unión con {1,2}: {0,1,2}"]
+    C --> D["Nuevo acc: actualizar a"]
+    D --> E["docs(acc, c): vacío"]
+    E --> F["Unión con {3}: {3}"]
+    F --> G["Nuevo acc: agregar c"]
+    G --> H["Retornar índice fusionado"]
+```
+
+## Resultado
+
+```scala
+Map(
+  Vector("a") -> Set(0, 1, 2),
+  Vector("b") -> Set(0),
+  Vector("c") -> Set(3)
+)
+```
+
+## Análisis del proceso
+
+Si el segundo índice contiene $r = |\operatorname{dom}(I_2)|$ fragmentos diferentes, `foldLeft` realiza $r$ pasos. 
+En cada paso se busca un fragmento, se unen los conjuntos de documentos y se obtiene un mapa actualizado. La cantidad 
+de pasos depende del número de fragmentos del segundo índice, pero el tiempo también depende del tamaño de los 
+conjuntos que se unen.
+
+## Conclusión
+
+`fusionar` construye el índice final recorriendo las entradas del segundo índice con `foldLeft`. En el ejemplo se 
+realizan dos pasos, primero se agregan los documentos del fragmento $a$ y luego se incorpora el fragmento $c$. 
+En cada paso se obtiene un nuevo mapa sin modificar los índices originales. Esta función permite unir los resultados 
+de las dos tareas de `indiceInvertidoPar`   
+
+# `indiceInvertidoPar`
+
+## Implementación
+
+```scala
+def indiceInvertidoPar(hs: Vector[Huella]): Indice = {
+  val m = hs.length / 2
+  val (izq, der) = hs.splitAt(m)
+  val (iIzq, iDer) = parallel(
+    indiceInvertido(izq),
+    indiceInvertido(der)
+  )
+  val iDerDesplazado: Indice =
+    iDer.map {
+      case (f, ds) => (f, ds.map(d => d + m))
+    }
+  fusionar(iIzq, iDerDesplazado)
+}
+```
+
+## Tipo de proceso
+
+`indiceInvertidoPar` comienza dividiendo el vector de huellas en dos mitades mediante `splitAt` aplicando así 
+paralelismo de datos. Usa `parallel` para construir el índice de cada mitad mediante dos llamadas 
+independientes a `indiceInvertido`, lo que corresponde al paralelismo de tareas. 
+
+Una vez finalizadas ambas tareas, se corrigen las posiciones del índice derecho y se fusionan los dos mapas de manera 
+secuencial. La función realiza una única división del vector y no se llama a sí misma, por lo que no es recursiva 
+
+## Aplicación a un ejemplo
+
+Sea el vector de huellas: $hs = \langle\{a, b\}, \{b\}, \{a, c\}, \{c\}\rangle$ 
+
+En este ejemplo $a$, $b$ y $c$ representan fragmentos de una palabra. La entrada es:  
+
+```scala
+val hs: Vector[Huella] = Vector(
+  Set(Vector("a"), Vector("b")),
+  Set(Vector("b")),
+  Set(Vector("a"), Vector("c")),
+  Set(Vector("c"))
+)
+```
+
+## Desarrollo del proceso
+
+La llamada inicial es `indiceInvertidoPar(hs)`
+
+### Paso 1: División del vector
+
+Como el vector contiene cuatro huellas $n = 4$, se calcula el punto de división $m = 4 / 2$ obteniendose dos mitades
+de igual tamaño $m = 2$.
+
+| Segmento | Posiciones locales | Posiciones originales |
+|----------|--------------------|-----------------------|
+| `izq`    | 0, 1               | 0, 1                  |
+| `der`    | 0, 1               | 2, 3                  |
+
+### Paso 2: Ejecución paralela
+
+| Tarea                  | Entradas fragmento-documento | Índice local                          |
+|------------------------|------------------------------|---------------------------------------|
+| `indiceInvertido(izq)` | $(a, 0), (b, 0), (b, 1)$     | $\{a\mapsto\{0\}, b\mapsto\{0, 1\}\}$ |
+| `indiceInvertido(der)` | $(a, 0), (c, 0), (c, 1)$     | $\{a\mapsto\{0\}, c\mapsto\{0, 1\}\}$ |
+ 
+Cada tarea trabaja con su propia mitad del vector y ninguna modifica los datos de la otra. `parallel` espera a que
+ambas terminen y devuelve los dos índices en el orden correspondiente (izquierdo y derecho), sin importar cuál terminó
+primero
+
+### Paso 3: Desplazamiento de posiciones
+
+El primer `map` recorre los fragmentos del índice derecho (`iDer`). El segundo `map` recorre las posiciones de 
+los documentos de cada fragmento y les suma $m$. Así, una posición local $d$ pasa a ser la posición original $d + m$ 
+en el corpus
+
+| Fragmento | Conjunto local | Transformación | Conjunto global |
+|-----------|----------------|----------------|-----------------|
+| $a$       | $\{0\}$        | $0 + 2$        | $\{2\}$         |
+| $c$       | $\{0, 1\}$     | $0 + 2, 1 + 2$ | $\{2, 3\}$      |
+
+Así, $iDerDesplazado = \{a\mapsto\{2\}, c\mapsto\{2, 3\}\}$
+
+### Paso 4: Fusión de los índices
+
+| Fragmento | Índice izquierdo | Índice derecho desplazado | Resultado  |
+|-----------|------------------|---------------------------|------------|
+| $a$       | $\{0\}$          | $\{2\}$                   | $\{0, 2\}$ |
+| $b$       | $\{0, 1\}$       | $\emptyset$               | $\{0, 1\}$ |
+| $c$       | $\emptyset$      | $\{2, 3\}$                | $\{2, 3\}$ |
+
+```mermaid
+graph TD
+    A["indiceInvertidoPar: 4 huellas"] --> B["splitAt(2)"]
+    B -->|parallel| L["Izquierda: H0, H1"]
+    B -->|parallel| R["Derecha: H2, H3"]
+    L --> IL["iIzq: a a 0; b a 0,1"]
+    R --> IR["iDer local: a a 0; c a 0,1"]
+    IL --> J["Ambas tareas terminadas"]
+    IR --> J
+    J --> S["Desplazar iDer: sumar 2"]
+    S --> F["fusionar(iIzq, iDerDesplazado)"]
+    F --> G["a a 0,2; b a 0,1; c a 2,3"]
+```
+
+## Estado de ejecución de las tareas
+
+| Paso | Llamada o tarea          | Estado                                                                                 |
+|------|--------------------------|----------------------------------------------------------------------------------------|
+| 1    | `indiceInvertidoPar(hs)` | Calcula `m` y divide                                                                   |
+| 2    | `parallel(...)`          | Inicia el reparto de las dos construcciones                                            |
+| 3    | `indiceInvertido(izq)`   | Genera y agrupa entradas de la izquierda                                               |
+| 4    | `indiceInvertido(der)`   | Genera y agrupa entradas de la derecha; puede ejecutarse simultáneamente con el paso 3 |
+| 5    | `parallel(...)`          | Devuelve `(iIzq, iDer)` tras completarse ambas                                         |
+| 6    | `iDer.map(...)`          | Convierte posiciones locales en globales                                               |
+| 7    | `fusionar(...)`          | Recorre el mapa derecho desplazado mediante `foldLeft`                                 |
+| 8    | `indiceInvertidoPar`     | Devuelve el índice completo                                                            |
+
+## Resultado
+
+```scala
+Map(
+  Vector("a") -> Set(0, 2),
+  Vector("b") -> Set(0, 1),
+  Vector("c") -> Set(2, 3)
+)
+```
+
+## Análisis del proceso
+
+El vector de $n$ huellas se divide en dos partes de tamaños $\lfloor n/2\rfloor$ y $n - \lfloor n/2\rfloor$. Aunque
+las dos mitades tengan casi la misma cantidad de documentos, pueden contener diferentes cantidades de fragmentos. 
+El total de entradas que se procesan es $E = \sum_{i = 0}^{n - 1}|H_i|$, es decir, la suma de los tamaños de todas 
+las huellas. Por eso una mitad puede necesitar más trabajo que la otra.
+
+Una vez terminan las dos tareas, se corrigen las posiciones de la derecha y se fusionan los índices. Estas operaciones 
+no se reparten entre tareas en esta implementación. Por lo tanto, solo una parte del trabajo se ejecuta en paralelo. 
+La función no genera un árbol recursivo, divide una vez, espera ambos resultados y los combina
+
+## Conclusión
+
+`indiceInvertidoPar` reparte la construcción del índice en dos tareas independientes. En el ejemplo, el vector se 
+divide en dos mitades de dos huellas cada una. Al sumar dos a las posiciones del índice derecho se recuperan las 
+posiciones originales de los documentos. Después se fusionan ambos índices. La construcción se realiza en paralelo, 
+mientras que la corrección de posiciones y la fusión son secuenciales 
+
+# `detectarConIndicePar`
+
+## Definición del algoritmo
+
+```scala
+def detectarConIndicePar(c: Corpus, k: Int, umbral: Double,
+                         p: Int, corte: Int): Vector[Medicion] = {
+  val hs = huellasPar(c, k)
+  val idx = indiceInvertidoPar(hs)
+
+  ranking(
+    similitudesPar(hs, parejasCandidatas(idx), corte),
+    umbral,
+    p
+  )
+}
+```
+
+## Tipo de proceso
+
+`detectarConIndicePar` combina funciones que realizan trabajos en paralelo con otras que trabajan de forma secuencial. 
+No se llama a sí misma, sin embargo, usa `similitudesPar`, que si realiza llamadas recursivas cuando hay más parejas 
+que el corte y más de una pareja. Las etapas se ejecutan en orden porque cada una necesita los resultados de las 
+anteriores
+
+| Etapa                | Tipo de ejecución                                                               |
+|----------------------|---------------------------------------------------------------------------------|
+| `huellasPar`         | Dos tareas para calcular las huellas de las mitades                             |
+| `indiceInvertidoPar` | Dos tareas para construir índices locales; desplazamiento y fusión secuenciales |
+| `parejasCandidatas`  | Secuencial                                                                      |
+| `similitudesPar`     | Recursión paralela de árbol con casos base secuenciales                         |
+| `ranking`            | Secuencial, con ordenación recursiva                                            |
+
+## Aplicación a un ejemplo
+
+Sea el siguiente corpus de cuatro documentos, con $k = 2$, $\tau = 0.3$, $p = 5$ y `corte = 1`:
+
+```scala
+val c: Corpus = Vector(
+  ("D0", Vector("a", "b", "c")),
+  ("D1", Vector("a", "b", "d")),
+  ("D2", Vector("x", "y", "z")),
+  ("D3", Vector("a", "b", "c"))
+)
+```
+
+Cada fragmento, por ejemplo $(a, b)$, representa un `Vector[String]`. Las fracciones de similitud se muestran como 
+valores exactos para facilitar el seguimiento (se calcula como `Double`);
+
+## Desarrollo del proceso
+
+Se usa `corte = 1` para observar el reparto recursivo de las parejas candidatas
+
+```mermaid
+graph TD
+    A["detectarConIndicePar(c, 2, 0.3, 5, 1)"] --> H["huellasPar"]
+    H -->|parallel| HL["huellas: D0, D1"]
+    H -->|parallel| HR["huellas: D2, D3"]
+    HL --> HS["Concatenar huellas"]
+    HR --> HS
+    HS --> I["indiceInvertidoPar"]
+    I -->|parallel| IL["Índice izquierdo"]
+    I -->|parallel| IR["Índice derecho local"]
+    IL --> IJ["Reunir índices"]
+    IR --> IJ
+    IJ --> IF["Desplazar derecha y fusionar"]
+    IF --> P["parejasCandidatas: 3 parejas"]
+    P --> S["similitudesPar: corte = 1"]
+    HS --> S
+    S -->|parallel| SL["1 pareja"]
+    S -->|parallel| SR["2 parejas"]
+    SR -->|parallel| S1["1 pareja"]
+    SR -->|parallel| S2["1 pareja"]
+    S1 --> SC["Concatenar derecha"]
+    S2 --> SC
+    SL --> M["Concatenar mediciones"]
+    SC --> M
+    M --> R["ranking: filtrar, ordenar, tomar p"]
+    R --> F["Resultado final"]
+```
+
+### Paso 1: Generación paralela de huellas
+
+La mitad izquierda produce $\langle H_0, H_1\rangle$ y la derecha $\langle H_2, H_3\rangle$. Al concatenarlas se 
+recupera $hs = \langle H_0, H_1, H_2, H_3\rangle$ 
+
+### Paso 2: Construcción paralela del índice
+
+| Fragmento | Índice izquierdo | Índice derecho local | Derecho desplazado ($m=2$) | Índice fusionado |
+|-----------|------------------|----------------------|----------------------------|------------------|
+| $(a,b)$   | $\{0,1\}$        | $\{1\}$              | $\{3\}$                    | $\{0,1,3\}$      |
+| $(b,c)$   | $\{0\}$          | $\{1\}$              | $\{3\}$                    | $\{0,3\}$        |
+| $(b,d)$   | $\{1\}$          | $\emptyset$          | $\emptyset$                | $\{1\}$          |
+| $(x,y)$   | $\emptyset$      | $\{0\}$              | $\{2\}$                    | $\{2\}$          |
+| $(y,z)$   | $\emptyset$      | $\{0\}$              | $\{2\}$                    | $\{2\}$          |
+
+### Paso 3: Generación de parejas candidatas
+
+```scala
+Vector((0, 1), (0, 3), (1, 3))
+```
+
+### Paso 4: Comparación paralela de parejas
+
+Con corte igual a uno, la llamada inicial de tres parejas genera dos ramas de tamaño uno y dos. La rama de tamaño dos 
+se divide nuevamente en dos llamadas de tamaño uno.
+
+```mermaid
+graph TD
+    A["A: (0,1), (0,3), (1,3)"] -->|parallel| B["B: (0,1)"]
+    A -->|parallel| C["C: (0,3), (1,3)"]
+    C -->|parallel| D["D: (0,3)"]
+    C -->|parallel| E["E: (1,3)"]
+    B --> RB["J = 1/3"]
+    D --> RD["J = 1"]
+    E --> RE["J = 1/3"]
+```
+
+La siguiente tabla muestra las llamadas de `similitudesPar` para este ejemplo. Al igual que en su apartado, se 
+presenta un recorrido lógico de las ramas, no una única pila física de todos los hilos. Mientras se calculan las 
+mediciones, `detectarConIndicePar` espera su resultado para poder ejecutar `ranking` 
+
+| Paso | Pila lógica de `similitudesPar` | Acción                                   |
+|------|---------------------------------|------------------------------------------|
+| 1    | `A`                             | Divide en B y C                          |
+| 2    | `A → B`                         | Caso base                                |
+| 3    | `A → B → similitudes`           | Calcula `(0,1,1.0/3)`                    |
+| 4    | `A`                             | B retorna; queda pendiente C             |
+| 5    | `A → C`                         | Divide en D y E                          |
+| 6    | `A → C → D`                     | Caso base                                |
+| 7    | `A → C → D → similitudes`       | Calcula `(0,3,1.0)`                      |
+| 8    | `A → C`                         | D retorna; queda pendiente E             |
+| 9    | `A → C → E`                     | Caso base                                |
+| 10   | `A → C → E → similitudes`       | Calcula `(1,3,1.0/3)`                    |
+| 11   | `A → C`                         | E retorna; concatena D y E               |
+| 12   | `A`                             | C retorna; concatena B y C               |
+| 13   | Vacía                           | Devuelve las tres mediciones al detector |
+
+```scala
+Vector((0, 1, 1.0 / 3.0), (0, 3, 1.0), (1, 3, 1.0 / 3.0))
+```
+
+### Paso 5: Construcción del ranking
+
+`ranking` conserva las tres mediciones porque todas alcanzan el umbral $0.3$, las ordena por similitud descendente y 
+desempata por los índices. `take(5)` no descarta ninguna
+
+## Resultado
+
+```scala
+Vector(
+  (0, 3, 1.0), 
+  (0, 1, 1.0 / 3.0),
+  (1, 3, 1.0 / 3.0)
+)
+```
+## Análisis del proceso
+
+La solución secuencial con índice y su versión paralela realizan tres comparaciones de Jaccard en este ejemplo. 
+La diferencia está en como se reparte el cálculo de las huellas, los índices y las similitudes. No cambia la cantidad 
+de parejas candidatas ni la forma de ordenar el ranking.
+
+Las etapas no se pueden ejecutar todas al mismo tiempo, primero se necesita las huellas para construir el índice, 
+después el índice para generar las parejas candidatas y finalmente las mediciones para obtener el ranking. El 
+paralelismo se aplica dentro de las etapas que permiten dividir su trabajo.
+
+Si el índice descarta muchas parejas, queda menos trabajo para repartir en `similitudesPar`. Entonces, en operaciones 
+como generar las candidatas, corregir las posiciones, fusionar los índices y ordenar las mediciones pueden representar 
+una parte mayor del tiempo total. 
+
+## Conclusión
+
+`detectarConIndicePar` combina las ventajas del índice invertido con el reparto del trabajo en paralelo. En el ejemplo 
+solo se calculan tres similitudes, repartidas en tres casos base con corte de uno, y se obtiene el mismo ranking que con
+`detectarConIndice`. Las etapas de generación de candidatas y ranking siguen siendo secuenciales.
