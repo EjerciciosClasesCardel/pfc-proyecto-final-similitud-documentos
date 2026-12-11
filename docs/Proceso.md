@@ -1810,7 +1810,7 @@ Map(
 
 ## Análisis del proceso
 
-Si el segundo índice contiene $r = |\operatorname{dom}(I_2)|$ fragmentos diferentes, `foldLeft` realiza $r$ pasos. 
+Si el segundo índice contiene $r = |\mathrm{dom}(I_2)|$ fragmentos diferentes, `foldLeft` realiza $r$ pasos. 
 En cada paso se busca un fragmento, se unen los conjuntos de documentos y se obtiene un mapa actualizado. La cantidad 
 de pasos depende del número de fragmentos del segundo índice, pero el tiempo también depende del tamaño de los 
 conjuntos que se unen.
