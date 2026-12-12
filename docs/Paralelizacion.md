@@ -109,21 +109,12 @@ Las candidatas son la mediana de las tres corridas; cambian porque cada corrida 
 
 ### 1. Tamaños en los que el paralelismo gana y tamaños en los que la sobrecarga pesa
 
-**Solución directa.** El paralelismo gana en todos los tamaños medidos y la ganancia crece con n: de 1,7 veces con n =
-50 a 2,3 veces con n = 200 y n = 400 (tabla 1). Con pocos documentos hay poco trabajo que repartir y el costo fijo de
-crear y esperar tareas pesa proporcionalmente más; a medida que n crece, el trabajo de comparar parejas crece con $n^2$,
-y ese costo queda diluido. A partir de n = 200 la ganancia parece estabilizarse (aunque esa fila es dudosa se explica en Limitaciones), lo que indica que se alcanzó el paralelismo
-que la máquina puede ofrecer a esta etapa. Con solo dos núcleos físicos una aceleración cercana a 2 es lo que cabe esperar. Medida por etapa (tabla 4 del anexo), `similitudesPar` alcanza entre 1,6 y
-2,1 veces, mientras que `huellasPar` mejora entre 1, 3 y 2,3 veces, con el valor más bajo en `n = 200`.
+**Solución directa.** El paralelismo gana en todos los tamaños medidos y la ganancia crece con n: de 3,8 veces con n = 50 a 5,6 veces con n = 200 y 5,5 veces con n = 400 (tabla 1). Con pocos documentos hay poco trabajo que repartir y el costo fijo de crear y esperar tareas pesa proporcionalmente más; a medida que n crece, el trabajo de comparar parejas crece con $n^2$ y ese costo queda diluido. Desde n = 200 la ganancia se estabiliza (5,6 y 5,5 veces, con rangos que se solapan). Queda por debajo de los 10 procesadores que reporta la JVM. El equipo tiene 4 procesadores de rendimiento y 6 de eficiencia, y una explicación posible,
+que no medimos, es que no todos aportan lo mismo.
 
-**Solución con índice.** La ganancia es considerablemente menor, entre 1,2 y 1,3 veces, y apenas varía con $n$ (tabla
-3). En el tamaño más grande el paralelismo ahorra unos 250 ms de 1371. En nuestras mediciones no hay un tamaño en el que
-el paralelismo rinda de forma importante con el índice; la sobrecarga y las partes no repartidas absorben la mayor parte
-de lo que se podría ganar (punto 5).
+**Solución con índice.** La ganancia es menor, entre 1,2 y 1,8 veces, y crece con n (tabla 3). Con n = 400 el paralelismo ahorra unos 155 ms de 367. En ninguno de los tamaños medidos el paralelismo pierde; donde menos rinde es con n = 50 (1,2 veces), porque hay poco trabajo que repartir.
 
-**Largo de los documentos.** Con documentos más largos cada comparación cuesta más y el paralelismo gana algo más en la
-solución directa: 2,0 veces con t = 300 y 2,1 veces con t = 1000 (tabla 5 del anexo). La fila de t = 500 (1,4 veces)
-rompe la tendencia y además no coincide con la tabla 1 para el mismo (n, t); se discute en las limitaciones.
+**Largo de los documentos.** Con la solución directa la ganancia no depende de `t`: 5,4, 5,5 y 5,4 veces con t = 300, 500 y 1000 (tabla 5 del anexo). Con el índice sí crece: 1,3, 1,5 y 2,1 veces. Probablemente porque con documentos largos comparar las parejas candidatas pesa más (63,1 ms con t = 300 contra 509,2 ms con t = 1000) y esa es la parte que se reparte. Con n = 200 y t = 500, el directo tarda 293,3 ms en la tabla 5 y 291,0 ms en la tabla 1: las dos mediciones coinciden.
 
 ### 2. Valor de `corte` que mejor funciona
 
@@ -249,9 +240,9 @@ Se midió con n = 100 y t = 500.
 
 | t    | Directo | Directo par | Veces | Con índice | Con índice par. | Veces |
 |------|---------|-------------|-------|------------|-----------------|-------|
-| 300  | 644,6   | 317,3       | 2,0   | 371,9      | 209,1           | 1,8   |
-| 500  | 740,4   | 547,2       | 1,4   | 393,0      | 328,9           | 1,2   |
-| 1000 | 2666,3  | 1277,9      | 2,1   | 1930,0     | 1336,4          | 1,4   |
+| 300  | 154,6 | 28,7      | 5,4  | 63,1     | 46,4         | 1,3   |
+| 500  | 293,3  | 53,7      | 5,5   | 138,5    | 95,5         | 1,5   |
+| 1000 | 736,5  | 135,0    | 5,4  | 509,2   | 241,0     | 2,1   |
 
 ### Tabla 6: efecto del corte, con n = 200 y t = 500 (ms)
 
