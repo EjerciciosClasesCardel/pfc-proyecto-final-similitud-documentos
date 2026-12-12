@@ -111,6 +111,7 @@ Las candidatas son la mediana de las tres corridas; cambian porque cada corrida 
 
 **Solución directa.** El paralelismo gana en todos los tamaños medidos y la ganancia crece con n: de 3,8 veces con n = 50 a 5,6 veces con n = 200 y 5,5 veces con n = 400 (tabla 1). Con pocos documentos hay poco trabajo que repartir y el costo fijo de crear y esperar tareas pesa proporcionalmente más; a medida que n crece, el trabajo de comparar parejas crece con $n^2$ y ese costo queda diluido. Desde n = 200 la ganancia se estabiliza (5,6 y 5,5 veces, con rangos que se solapan). Queda por debajo de los 10 procesadores que reporta la JVM. El equipo tiene 4 procesadores de rendimiento y 6 de eficiencia, y una explicación posible,
 que no medimos, es que no todos aportan lo mismo.
+Por etapa (tabla 4 del anexo), `similitudesPar` alcanza entre 4,6 y 6,1 veces, `huellasPar` entre 1,8 y 2,0 veces (solo parte en dos tareas) e `indiceInvertidoPar` entre 1,2 y 1,5 veces.
 
 **Solución con índice.** La ganancia es menor, entre 1,2 y 1,8 veces, y crece con n (tabla 3). Con n = 400 el paralelismo ahorra unos 155 ms de 367. En ninguno de los tamaños medidos el paralelismo pierde; donde menos rinde es con n = 50 (1,2 veces), porque hay poco trabajo que repartir.
 
@@ -149,34 +150,22 @@ En las instancias de las tablas, la fracción medida fue 9,2% con n = 50, 8,9% c
 
 ### 4. Índice invertido o paralelismo: cuál rinde más
 
-El índice rinde más. Con n = 400 reduce el tiempo de 4889,5 ms a 1370,8 ms (3,6 veces), mientras que el paralelismo
-aplicado a la solución directa lo reduce a 2158,7 ms (2,3 veces). La diferencia de fondo es que el índice disminuye el
-trabajo total (deja de comparar alrededor del 91% de las parejas), mientras que el paralelismo reparte el mismo trabajo
-entre varios hilos y no puede superar el número de núcleos efectivos. El índice tiene un costo fijo de construcción: con
-n = 50 la solución con índice (74,5 ms) es más lenta que la directa (50,4 ms), y solo empieza a ganar a partir de
-n = 100.
+En nuestras mediciones rinde más el paralelismo. Con n = 400, el índice secuencial baja el tiempo de 1141,2 a 367,4 ms (3,1 veces), mientras que el paralelismo aplicado a la solución directa lo baja a 209,0 ms (5,5 veces). Con n = 200 son 5,6 veces contra 2,2, y con n = 100, 4,6 contra 1,5. Con n = 50 el índice ni siquiera gana: 23,2 ms contra 22,0 ms del directo, porque construirlo tiene un costo fijo.
+
+La diferencia de fondo es que el índice disminuye el trabajo total (descarta alrededor del 91% de las parejas: 7019 candidatas de 79800), pero construirlo cuesta (`indiceInvertido` toma 184,8 ms con n = 400, tabla 7 del anexo) y es una etapa que apenas se reparte. En cambio comparar parejas es justo lo que el paralelismo reparte mejor: `similitudesPar` alcanza 5,9 veces con n = 400. La tabla de ejemplo del enunciado tiene el mismo orden con n = 400: 249 ms para el directo paralelo y 333 ms con índice.
 
 ### 5. ¿Se acumulan las dos ganancias?
 
-Las dos técnicas mejoran el rendimiento cuando se usan juntas, pero sus beneficios no se multiplican directamente. 
-Con n = 400, pasar de la solución directa secuencial (4889,5 ms) a la solución con índice paralela
-(1120,7 ms) da 4,4 veces, mientras que el producto de las dos ganancias individuales sería 3,6 x 2,3 = 8,3 veces.
-Además, sobre la solución con índice el paralelismo solo mejora de 1370,8 ms a 1120,7 ms (1,2 veces), frente a las 2,3
-veces que aportaba sobre la solución directa. Aun así, la solución con índice paralela es claramente mejor que la
-directa paralela (1120,7 frente a 2158,7 ms): el índice sigue siendo útil al combinarse con el paralelismo.
+No. Con n = 400, aplicar el paralelismo a la solución con índice la baja de 367,4 a 212,9 ms (1,7 veces; el rango de las tres corridas va de 1,7 a 2,0), mientras que sobre la solución directa daba 5,5 veces. El producto de las dos ganancias individuales sería 3,1 x 5,5, cerca de 17 veces, y pasar de la directa secuencial (1141,2 ms) a la de índice paralela (212,9 ms) da 5,4 veces. Aplicar las dos a la vez queda prácticamente igual que solo paralelizar la directa (209,0 ms contra 212,9 ms), y con n = 200 es peor (95,1 ms contra 52,3 ms).
 
-**A dónde se fue el trabajo.** El paralelismo ganaba en la solución directa porque casi todo el tiempo estaba en
-`similitudes` sobre 79800 parejas (3728,5 de 4889,5 ms), que es justamente lo que `similitudesPar` reparte bien.
-El índice descarta la mayoría de esas parejas, y `similitudes` pasa a ocupar solo 269,9 ms (tabla 7 del anexo).
+**A dónde se fue el trabajo.** El paralelismo ganaba en la solución directa porque casi todo el tiempo estaba en `similitudes` sobre 79800 parejas (1115,1 ms con n = 400, tabla 4), que es justamente lo que `similitudesPar` reparte bien. El índice descarta la mayoría de esas parejas, y `similitudes` pasa a ocupar solo 108,5 ms (tabla 7 del anexo).
 Una vez hecho eso, el tiempo lo dominan otras etapas:
 
-- `indiceInvertido` (472,9 ms, el 55% de la suma de etapas), que `indiceInvertidoPar` solo parte en dos mitades.
-  Esa versión paralela gana poco por sí misma: 1,15 veces con n = 50, 0,93 con n = 200 y 1,12 con n = 400 (tabla 4).
-- `desplazar` y `fusionar` (198 ms), que son trabajo extra de la versión paralela y se ejecutan en un solo hilo.
-- `parejasCandidatas` (64 ms), que no se reparte.
+- `indiceInvertido` (184,8 ms, el 56,4% de la suma de etapas), que `indiceInvertidoPar` solo parte en dos mitades. Esa versión paralela gana poco por sí misma: 1,2 veces con n = 50, 1,3 con n = 200 y 1,5 con n = 400 (tabla 4).
+- `desplazar` y `fusionar` (35,6 ms), que son trabajo extra de la versión paralela y se ejecutan en un solo hilo.
+- `parejasCandidatas` (15,7 ms), que no se reparte.
 
-En resumen: la parte que sabíamos repartir bien casi desapareció con el índice, las partes que quedaron o se repartieron
-en solo dos tareas o no se reparten.
+En resumen: la parte que sabíamos repartir bien se encogió con el índice, y las partes que quedaron o se reparten en solo dos tareas o no se reparten.
 
 ### 6. Techo de aceleración según la ley de Amdahl, y comparación con lo medido
 
@@ -218,7 +207,7 @@ Son las mediciones que usa el análisis además de las tres tablas principales.
 Se midió con n = 100 y t = 500.
 
 | v \ k  | k = 3  | k = 4 | k = 5 |
-|--------|--------|-------|-------|
+|---------|--------|-------|-------|
 | v = 20 | 100,0| 76,5 | 7,0  |
 | v = 40 | 97,7 | 8,7  | 0,2  |
 | v = 100 | 21,7  | 0,3  | 0,0  |
@@ -228,10 +217,10 @@ Se midió con n = 100 y t = 500.
 
 | Docs `n` | huellas | huellasPar | similitudes (todas las parejas) | similitudesPar | indiceInvertido | indiceInvertidoPar |
 |----------|---------|------------|---------------------------------|----------------|-----------------|--------------------|
-| 50       | 9,4     | 5,2        | 39,7                            | 25,2           | 41,5            | 36,0               |
-| 100      | 12,7    | 6,7        | 172,1                           | 84,3           | 109,2           | 86,1               |
-| 200      | 27,2    | 20,7       | 1108,8                          | 518,9          | 336,1           | 363,0              |
-| 400      | 93,3    | 40,4       | 3728,5                          | 1974,4         | 609,0           | 542,2              |
+| 50       | 3,2     | 1,8       | 18,4                           | 4,0        | 16,1            | 13,2               |
+| 100      | 5,0    | 2,6        | 73,2                           | 13,6          | 32,0          | 24,1               |
+| 200      | 9,8    | 5,0       | 272,1                          | 44,5          | 71,8           | 55,5              |
+| 400      | 20,2    | 10,2       | 1115,1                        | 190,6         | 199,2           | 131,8            |
 
 ### Tabla 5: efecto del largo `t`, con n = 200 (ms)
 
@@ -244,7 +233,7 @@ Se midió con n = 100 y t = 500.
 ### Tabla 6: efecto del corte, con n = 200 y t = 500 (ms)
 
 | Corte | Directo par. | Con índice par. | 
-|-------|--------------|-----------------|
+|-------|------------------------------|---------------------------------|
 | 4     | 53,7 (52,7 a 53,8) | 91,7 (90,2 a 93,2)           | 
 | 16    | 55,3 (54,0 a 55,6)      | 92,0 (91,0 a 93,1)         |
 | 64    | 55,0 (53,5 a 55,3)      | 93,4 (90,5 a 95,7)          | 
@@ -259,19 +248,19 @@ Referencia secuencial con n = 200: directo 290,2 ms, con índice 134,0 ms (media
 ### Tabla 7: desglose de la solución con índice (n = 400, ms)
 
 | Etapa                                              | Tiempo (ms) | Parte de la suma (%) | Cómo se reparte |
-|----------------------------------------------------|-------------|----------------------|-----------------|
-| huellas                                            | 54,6        | 6,3                  | 2 tareas        |
-| indiceInvertido                                    | 472,9       | 54,9                 | 2 tareas        |
-| parejasCandidatas                                  | 64,0        | 7,4                  | no se reparte   |
-| similitudes (solo candidatas)                      | 269,9       | 31,3                 | hasta el corte  |
-| ranking                                            | 0,0         | 0,0                  | no se reparte   |
-| **Suma de las etapas (secuencial)**                | **861,5**   | 100                  |                 |
-| desplazar + fusionar (solo en la versión paralela) | 198,0       |                      | no se reparte   |
+|---------------------------------------------------------|-------------|--------------------------|-----------------|
+| huellas                                            | 19,1      | 5,8                 | 2 tareas        |
+| indiceInvertido                                    | 184,8     | 56,4                 | 2 tareas        |
+| parejasCandidatas                                  | 15,7         | 4,7                 | no se reparte   |
+| similitudes (sobre las candidatas)                      | 108,5       | 33,1                 | hasta el corte  |
+| ranking                                            | 0,011        | 0,003                 | no se reparte   |
+| **Suma de las etapas (secuencial)**                | **327,5**   | 100,0                  |                 |
+| desplazar + fusionar (solo en la versión paralela) | 35,6       | 10,9                     | no se reparte   |
 
 ### Tabla 8: aceleración de `similitudesPar` por tamaño y corte
 
 | Docs `n` | Parejas | Secuencial (ms) | corte = 4 | corte = 16 | corte = 64 | corte = 256 | corte = 1024 | control (corte = parejas) | 
-|----------|--------|-----------------|-----------|------------|------------|-------------|--------------|---------------------------|
+|----------|--------|-----------------|-----------|------------|--------------|-------------|--------------|---------------------------|
 | 100 | 4950 | 70,0 | 5,99 (9,72) | 5,72 (9,63)| 5,70 (9,15)  | 5,21 (7,56)  | 4,61 (4,43) | 1,00 (0,91)| 
 | 200 | 19900 | 278,4 | 5,89 (9,92) | 5,60 (9,90) | 5,64 (9,76) | 5,45 (9,24) | 5,01 (7,60) | 1,00 (0,91) |
 | 400 | 79800 | 1103,2| 5,63 (9,98) | 5,50 (9,97) | 5,50 (9,94) | 5,40 (9,80) | 5,37 (9,27) | 1,00 (0,91) |
