@@ -763,7 +763,7 @@ Cada una de estas funciones tiene su propio ejemplo principal y uno adicional; `
 
 3. **`.toSet`:** convierte ese vector en un `Set[Fragmento]` (agrupa los elementos sin repetir): elimina las repeticiones y deja de tener orden. Por eso el resultado es una huella y no una lista.
 
-Con `t` palabras salen `t - k + 1` fragmentos (ninguno si `t < k`); la huella tiene a lo sumo esa cantidad, porque los repetidos se unen.
+Con `t` palabras salen `t - k + 1` fragmentos (ninguno si `t < k`); la huella tiene a lo sumo `max(0, t - k + 1)` fragmentos, porque los repetidos se unen.
 
 ## Seguimiento de la ejecución
 
