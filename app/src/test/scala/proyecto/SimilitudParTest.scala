@@ -61,4 +61,12 @@ class SimilitudParTest extends AnyFunSuite {
     assert(detectarDirectoPar(c2, 3, 0.3, 5, 2) == directo)
     assert(detectarConIndicePar(c2, 3, 0.3, 5, 2) == directo)
   }
+
+  // Pasos Propios : ---------------------------
+  SimilitudTest.casos.foreach { e =>
+
+    test(s"similitudesPar - ${e.nombre}") {
+      assert(similitudesPar(e.hs, e.pares.reverse, e.corte) == e.medidas.reverse)
+    }
+  }
 }
