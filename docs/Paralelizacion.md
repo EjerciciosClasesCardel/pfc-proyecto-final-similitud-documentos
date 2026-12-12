@@ -118,20 +118,23 @@ que no medimos, es que no todos aportan lo mismo.
 
 ### 2. Valor de `corte` que mejor funciona
 
-La tabla 6 del anexo reporta siete valores separados por un factor de cuatro, de 4 a 16384.
+La tabla 6 del anexo reporta siete valores separados por un factor de cuatro, de 4 a 16384, con n = 200 y t = 500.
+Cada celda es la mediana de las tres corridas y entre paréntesis va el rango.
 
-- **Con índice.** El mejor valor medido fue `corte = 64` (386,9 ms), con 16 y 256 cerca (418,3 y 408,7 ms). Con
-  `corte = 4` el tiempo sube a 513,8 ms, prácticamente igual al secuencial de esa corrida (512,6 ms): hay tantas tareas
-  diminutas que su costo de creación y espera consume lo que se gana. Con `corte = 16384`, que supera las 1697 parejas
-  candidatas, `similitudesPar` ni siquiera se parte y esa etapa corre de forma secuencial.
-- **Directo.** La curva es casi plana entre 4 y 4096 (541 a 580 ms) y las diferencias caben dentro del ruido de las
-  mediciones. Cada comparación de pareja cuesta unos 47 $\mu s$ (3728,5 ms entre 79800 parejas, tabla 4), de modo que
-  aun con `corte = 4` cada tarea hace suficiente trabajo para que su creación no domine. Solo con `corte = 16384`, que
-  deja apenas dos tareas, el tiempo sube a 695,5 ms, cerca del secuencial.
+- **Directo.** Entre 4 y 256 la curva es casi plana (53,7 a 56,4 ms): la diferencia entre el menor y el mayor es de unos 3 ms, alrededor del 5%, y no la interpretamos. Sube desde 1024 (59,3 ms) y con 4096 llega a 65,6 ms. Con 16384 el tiempo es 157,9 ms, apenas 1,8 veces mejor que el secuencial (290,2 ms): n = 200 tiene 19900 parejas, así que ese corte parte el trabajo una sola vez en dos hojas. No sirve como control.
 
-El criterio es el esperado del enfoque dividir y vencer: un corte demasiado pequeño genera sobrecarga y uno demasiado
-grande deja núcleos sin trabajo. En esta máquina un corte entre 16 y 256 funciona bien. Se usó 128, dentro de ese rango;
-no medimos una diferencia significativa respecto de 64.
+- **Con índice.** Va de 91,7 ms con corte 4 a 99,7 ms con 1024. Con 4096 y 16384, que superan las 1743 parejas candidatas, `similitudesPar` no se parte y esa etapa corre de forma secuencial (115,4 y 112,0 ms; el secuencial de esa corrida es 134,0 ms).
+
+El criterio es el esperado del enfoque dividir y vencer: un corte demasiado grande deja núcleos sin trabajo. Un corte pequeño no mostró penalización en nuestras mediciones. Se usó 128, que está dentro del tramo plano; entre 64 y 256 la diferencia medida fue de 1,4 ms con el directo.
+
+**Control y estimación (tabla 8 del anexo).**
+Para ver el efecto del corte en tres tamaños se midió la aceleración de `similitudesPar` contra `similitudes` con cinco cortes y se comparó con la estimada $W / (D + W / P)$, donde $W$ es el número de parejas, $D$ la profundidad de la recursión (los niveles de partición más el tamaño de la hoja más grande) y $P = 10$. Entre paréntesis va la estimada.
+
+- **Control.** Con el corte igual al número de parejas no se reparte nada. La aceleración medida es 1,00 (rango de 1,00 a 1,03) en los tres tamaños, así que la versión paralela sin partir no gana ni pierde y la ganancia de las otras columnas viene del reparto. La estimación da 0,91 porque el modelo suma $W / P$ aunque no haya reparto; es un límite del modelo.
+
+- **Medido contra estimado.** La estimación siempre da más que lo medido: con n = 400 va de 9,27 a 9,98 veces y lo medido de 5,37 a 5,63. Las dos suben al bajar el corte, pero lo medido sube mucho menos: con n = 400 va de 5,37 con corte 1024 a 5,63 con corte 4, y con n = 100 de 4,61 a 5,99. Lo que no explica el modelo es el tope de unas 5,5 veces; una hipótesis, que no medimos, son los 4 procesadores de rendimiento y 6 de eficiencia.
+
+- **Costo de crear tareas.** Medimos $c = 5,85\ \mu s$ por llamada a `parallel` (rango de 5,83 a 5,95), llamándola 10000 veces con tareas vacías y dividiendo. Con n = 400 y corte 4 son 30647 llamadas, unos 179 ms de sobrecarga sumada frente a 1103 ms de tiempo secuencial; con corte 1024 son 127 llamadas y 0,7 ms. Aun así, la aceleración medida no cae con el corte pequeño. $c$ se midió desde el hilo principal y con tareas vacías, así que puede sobrestimar el costo dentro del grupo de hilos; no lo comprobamos. 
 
 ### 3. Efecto de `v` y `k` sobre las parejas candidatas
 
@@ -248,15 +251,16 @@ Se midió con n = 100 y t = 500.
 
 | Corte | Directo par. | Con índice par. | 
 |-------|--------------|-----------------|
-| 4     | 541,6        | 513,8           | 
-| 16    | 559,3        | 418,3           |
-| 64    | 567,3        | 386,9           | 
-| 256   | 573,8        | 408,7           | 
-| 1024  | 560,8        | 555,1           | 
-| 4096  | 580,0        | 462,6           | 
-| 16384 | 695,5        | 573,4           | 
+| 4     | 53,7 (52,7 a 53,8) | 91,7 (90,2 a 93,2)           | 
+| 16    | 55,3 (54,0 a 55,6)      | 92,0 (91,0 a 93,1)         |
+| 64    | 55,0 (53,5 a 55,3)      | 93,4 (90,5 a 95,7)          | 
+| 256   | 56,4 (56,4 a 56,8)        | 96,9 (92,0 a 97,2)        | 
+| 1024  | 59,3 (56,8 a 59,9)       | 99,7 (98,6 a 101,2)          | 
+| 4096  | 65,6 (63,1 a 66,8)       | 115,4 (113,9 a 116,8)           | 
+| 16384 | 157,9 (154,8 a 160,3)        | 112,0 (111,7 a 115,7)         | 
 
-Referencia secuencial en esta corrida: directo 736,9 ms, con índice 512,6 ms.
+Cada celda es la mediana de las tres corridas y entre paréntesis va el rango. 
+Referencia secuencial con n = 200: directo 290,2 ms, con índice 134,0 ms (medianas).
 
 ### Tabla 7: desglose de la solución con índice (n = 400, ms)
 
@@ -270,6 +274,16 @@ Referencia secuencial en esta corrida: directo 736,9 ms, con índice 512,6 ms.
 | **Suma de las etapas (secuencial)**                | **861,5**   | 100                  |                 |
 | desplazar + fusionar (solo en la versión paralela) | 198,0       |                      | no se reparte   |
 
+### Tabla 8: aceleración de `similitudesPar` por tamaño y corte
+
+| Docs `n` | Parejas | Secuencial (ms) | corte = 4 | corte = 16 | corte = 64 | corte = 256 | corte = 1024 | control (corte = parejas) | 
+|----------|--------|-----------------|-----------|------------|------------|-------------|--------------|---------------------------|
+| 100 | 4950 | 70,0 | 5,99 (9,72) | 5,72 (9,63)| 5,70 (9,15)  | 5,21 (7,56)  | 4,61 (4,43) | 1,00 (0,91)| 
+| 200 | 19900 | 278,4 | 5,89 (9,92) | 5,60 (9,90) | 5,64 (9,76) | 5,45 (9,24) | 5,01 (7,60) | 1,00 (0,91) |
+| 400 | 79800 | 1103,2| 5,63 (9,98) | 5,50 (9,97) | 5,50 (9,94) | 5,40 (9,80) | 5,37 (9,27) | 1,00 (0,91) |
+
+Medida contra `similitudes`, con t = 500, v = 40 y k = 4. Entre paréntesis va la aceleración estimada $W / (D + W / P)$ con $P = 10$. La última columna es el control: corte igual al número de parejas.
+Cada celda es la mediana de las tres corridas. El rango del control es de 1,00 a 1,03.
 
 ## Limitaciones y trabajo pendiente
 
