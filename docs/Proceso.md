@@ -22,7 +22,7 @@ type Medicion = (Int, Int, Double)
 
 ## Corpus de ejemplo 
 
-Todas las trazas usan el ejemplo 1 del enunciado, con `k = 3`.
+Las trazas usan el ejemplo 1 del enunciado, con `k = 3`, salvo donde la sección indica otro ejemplo.
 
 | Documento | Texto                           | Palabras | 
 |-----------|---------------------------------|----------|
@@ -249,7 +249,7 @@ Salen $5 - 3 + 1 = 3$ fragmentos, los mismos de la huella de `d2`.
 ## Diferencia con recursión de cola 
 
 * En `fragmentos` cada llamada espera el resultado de la siguiente para ponerle su fragmento
-  al frente. Por eso la pila crece con el documento: con `t` palabras se apilan $t - k + 2$ llamadas.
+  al frente. Por eso la pila crece con el documento: con `t >= k` palabras se apilan $t - k + 2$ llamadas, y con `t < k` hay una sola.
 * En `normalizar` el resultado parcial viaja en el acumulador y la pila no crece. 
 
 ## Ejemplo de uso
@@ -675,11 +675,24 @@ Vector((1, 2, 0.9), (1, 3, 0.7), (0, 1, 0.4))
 
 ## Comportamiento de la pila 
 
-* **`msort`:** cada llamada parte la lista por la mitad, así que la profundidad de la pila 
-  crece con el logaritmo del tamaño. Con 4 elementos hay 7 llamadas en total, pero como
-  máximo 3 al mismo tiempo en la pila. 
-* **`mezclar`:** es de cola. Su marco se reemplaza en cada paso y la pila no crece, sin 
-  importar el largo de las listas. 
+Con las cuatro mediciones `A`, `B`, `C` y `D` que quedan tras el filtro, así cambia la pila de 
+llamadas (de abajo hacia arriba):
+
+| Momento | pila | Qué pasa |
+|---------|------|----------| 
+| 1 | `msort(A,B,C,D)` | `n = 2`: parte en `(A,B)` y `(C,D)` |
+| 2 | `msort(A,B,C,D)`, `msort(A,B)` | `n = 1`: parte en `(A)` y `(B)` |
+| 3 | `msort(A,B,C,D)`, `msort(A,B)`, `msort(A)` | `n = 0`: devuelve `List(A)` y sale de la pila |
+| 4 | `msort(A,B,C,D)`, `msort(A,B)`, `msort(B)` | devuelve `List(B)` y sale de la pila |
+| 5 | `msort(A,B,C,D)`, `msort(A,B)`, `mezclar(List(A), List(B), Nil)` | devuelve `List(B, A)`; salen `mezclar` y `msort(A,B)` |
+| 6 | `msort(A,B,C,D)`, `msort(C,D)` |  repite los momentos 2 a 5 con `C` y `D`: `List(D, C)` | 
+| 7 | `msort(A,B,C,D)`, `mezclar(List(B, A), List(D, C), Nil)` | cuatro vueltas; devuelve `List(B, D, A, C)` |
+
+* **`msort`:** hace 7 llamadas en total, y la pila llega como máximo a 3 `msort` al mismo tiempo
+  (momentos 3 y 4). Cada llamada parte la lista por la mitad, así que la profundidad crece con el 
+  logaritmo del tamaño. 
+* **`mezclar`:** es de cola, así que el compilador la convierte en un ciclo. Las cuatro vueltas
+  del momento 7 usan un solo marco, y por eso la pila no crece sin importar el largo de las listas. 
 
 ## Ejemplo de uso
 
