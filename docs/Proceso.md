@@ -1,131 +1,197 @@
-# Algoritmo Factorial con Recursión de Cola
+# Informe de Proceso — Proyecto Final: Similitud entre Documentos
 
-## Definición del Algoritmo
+## Punto 2.5: Calcular Huella
 
-```Scala
-def factorial(n: Int): BigInt = {
-  @annotation.tailrec
-  def loop(x: Int, acumulador: BigInt): BigInt = {
-    if (x <= 1) acumulador
-    else loop(x - 1, acumulador * x)
-  }
-  loop(n, 1)
+### Definición del algoritmo - `huellas`
+
+```scala
+def huellas(c: Corpus, k: Int): Vector[Huella] = {
+  for (doc <- c) yield huella(doc,k)
 }
 ```
 
-* La función `factorial` calcula el factorial de un número `n` utilizando **recursión de cola**.
-* La función interna `loop` es la que hace la recursión:
+La función `huellas` recibe un corpus y un valor `k`. Recorre todos los documentos del corpus y calcula una huella para cada uno mediante la función `huella(doc,k)`.
 
-  * Recibe dos parámetros:
+Los resultados se generan en un nuevo vector, conservando el mismo orden de los documentos originales.
 
-    * `x`: el valor actual decreciente hasta llegar a 1.
-    * `acumulador`: donde se guarda el resultado parcial en cada paso.
-* El decorador `@annotation.tailrec` obliga a que la función sea optimizada como recursión de cola, es decir, **no se acumulan llamados en la pila**.
+Recibe dos parámetros:
 
-## Explicación paso a paso
+* `c`: Corpus de documentos que se deben procesar.
+* `k`: Parámetro utilizado para calcular cada huella.
 
-### Caso base
+### Explicación paso a paso
 
-```Scala
-if (x <= 1) acumulador
-```
+#### `huellas( )`
 
-Cuando `x` llega a `1`, la función retorna directamente el valor acumulado, evitando más llamadas.
+* Se recibe el corpus `c` y el valor `k`.
+* Se recorre cada documento del corpus mediante `for`.
+* Para cada documento se llama a `huella(doc,k)`.
+* Se utiliza `yield` para guardar cada resultado.
+* Se devuelve un vector con las huellas en el mismo orden del corpus.
 
-### Caso recursivo
-
-```Scala
-loop(x - 1, acumulador * x)
-```
-
-En cada llamada:
-
-* Se reduce el valor de `x` en 1.
-* Se multiplica el acumulador por `x` y se pasa a la siguiente iteración.
-* Como es recursión de cola, la llamada recursiva es la **última instrucción** en ejecutarse, lo que permite a Scala optimizar la pila.
-
----
-
-## Llamados de pila en recursión de cola
-
-Ejemplo:
-
-```Scala
-factorial(5)
-```
-
-### Paso 1: Llamada inicial
-
-```Scala
-loop(5, 1)
-```
-
-### Paso 2: Primera iteración
-
-```Scala
-loop(4, 5)   // acumulador = 1 * 5
-```
-
-### Paso 3: Segunda iteración
-
-```Scala
-loop(3, 20)  // acumulador = 5 * 4
-```
-
-### Paso 4: Tercera iteración
-
-```Scala
-loop(2, 60)  // acumulador = 20 * 3
-```
-
-### Paso 5: Cuarta iteración
-
-```Scala
-loop(1, 120) // acumulador = 60 * 2
-```
-
-### Paso 6: Caso base
-
-```Scala
-return 120
-```
-
----
-
-## Diferencia con recursión normal
-
-* En **recursión normal** cada llamada queda en la pila esperando a que termine la siguiente, lo que puede causar desbordamiento si `n` es muy grande.
-* En **recursión de cola**, el compilador transforma el proceso en un **bucle optimizado**, por lo que no se guarda cada llamada en la pila y el algoritmo puede ejecutarse para valores muy grandes sin problema.
-
----
-
-## Ejemplo de uso
-
-```Scala
-val resultado = factorial(5)
-println(resultado)  // 120
-```
-
-El resultado de `factorial(5)` es `120`.
-
-
-## Diagrama de llamados de pila con recursión de cola
+### Diagrama de Llamados
 
 ```mermaid
 sequenceDiagram
-    participant Main as factorial(5)
-    participant L1 as loop(5, 1)
-    participant L2 as loop(4, 5)
-    participant L3 as loop(3, 20)
-    participant L4 as loop(2, 60)
-    participant L5 as loop(1, 120)
+    participant U as Usuario
+    participant H as huellas
+    participant C as Corpus
+    participant F as huella
 
-    Main->>L1: llamada inicial
-    L1->>L2: tail call con (4, 5)
-    L2->>L3: tail call con (3, 20)
-    L3->>L4: tail call con (2, 60)
-    L4->>L5: tail call con (1, 120)
-    L5-->>Main: return 120
+    U->>H: huellas(c, k)
+    H->>C: Recorrer documentos
+    loop Por cada documento
+        C-->>H: doc
+        H->>F: huella(doc, k)
+        F-->>H: Resultado de la huella
+        H->>H: Agregar resultado al Vector
+    end
+    H-->>U: Vector de huellas
 ```
 
+## Punto 2.6: Medir similtud entre 2 huellas
 
+### Definición del algoritmo - `jaccard`
+
+```scala
+def jaccard(h1: Huella, h2: Huella): Double = {
+  (h1,h2) match{
+    case (set1, set2) if set1.head.isEmpty && set2.head.isEmpty => 0.0
+    case (set1, set2) => (set1 intersect set2).size.toDouble / (set1 union set2).size
+  }
+}
+```
+
+La función `jaccard` recibe dos huellas y calcula su índice de Jaccard, que corresponde al tamaño de la intersección dividido entre el tamaño de la unión.
+
+Primero comprueba si las dos huellas cumplen la condición de vacías. Si se cumple, devuelve `0.0` para evitar una división por cero.
+
+Si no se cumple, calcula la intersección y la unión de ambas huellas. Después divide el tamaño de la intersección entre el tamaño de la unión, convirtiendo el numerador a `Double` para obtener un resultado decimal.
+
+Recibe dos parámetros:
+
+* `h1`: Primera huella que se va a comparar.
+* `h2`: Segunda huella que se va a comparar.
+
+### Explicación paso a paso
+
+#### `jaccard( )`
+
+* Se reciben las dos huellas `h1` y `h2`.
+* Se utiliza `match` para evaluar ambas huellas.
+* Se comprueba la condición `set1.head.isEmpty && set2.head.isEmpty`.
+* Si se cumple, se devuelve `0.0`.
+* Si no se cumple, se calcula la intersección mediante `intersect`.
+* Se calcula la unión mediante `union`.
+* Se divide el tamaño de la intersección entre el tamaño de la unión.
+* Se devuelve el resultado como `Double`.
+
+### Diagrama de Llamados
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant J as jaccard
+
+    U->>J: jaccard(h1, h2)
+    J->>J: Comprobar set1.head.isEmpty y set2.head.isEmpty
+
+    alt Ambos primeros elementos están vacíos
+        J-->>U: 0.0
+    else En otro caso
+        J->>J: Calcular intersección
+        J->>J: Calcular unión
+        J->>J: Dividir tamaños
+        J-->>U: Resultado Double
+    end
+```
+
+## Punto 2.7: Generar parejas
+
+### Definición del algoritmo - `parejas`
+
+```scala
+def parejas(n: Int): Vector[Pareja] = {
+  val rango = (0 until n).toVector
+
+  for{
+    i <- rango
+    j <- rango.dropWhile(_ != i).drop(1)
+    if i < j
+  } yield new Pareja(i,j)
+}
+```
+
+La función `parejas` recibe un entero `n` y genera todas las parejas posibles de índices `(i,j)` donde `i` es menor que `j`.
+
+Primero construye un rango desde `0` hasta `n-1` y lo convierte en un vector.
+
+Después recorre cada índice `i` y obtiene los índices posteriores mediante `dropWhile` y `drop(1)`. Finalmente, comprueba que `i < j` y construye un objeto `Pareja` por cada combinación válida.
+
+Recibe un parámetro:
+
+* `n`: Número de elementos para los que se deben generar las parejas.
+
+### Explicación paso a paso
+
+#### `parejas( )`
+
+* Se comprueba el valor recibido mediante la construcción del rango `0 until n`.
+* Se convierte el rango en un vector.
+* Se recorre cada índice `i`.
+* Se utiliza `dropWhile(_ != i)` para llegar hasta el índice actual.
+* Se utiliza `drop(1)` para obtener solamente los índices posteriores.
+* Se comprueba que `i < j`.
+* Se crea una nueva pareja mediante `new Pareja(i,j)`.
+* Se devuelve un vector con todas las parejas generadas.
+
+### Ejemplo de ejecución
+
+Para `parejas(4)`, el rango generado es:
+
+```scala
+Vector(0, 1, 2, 3)
+```
+
+Las parejas obtenidas son:
+
+```scala
+Vector(
+  Pareja(0,1),
+  Pareja(0,2),
+  Pareja(0,3),
+  Pareja(1,2),
+  Pareja(1,3),
+  Pareja(2,3)
+)
+```
+
+La cantidad de parejas generadas corresponde a:
+
+$$
+\frac{n(n-1)}{2}
+$$
+
+### Diagrama de llamados
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant P as parejas
+
+    U->>P: parejas(n)
+    P->>P: Crear rango (0 until n).toVector
+
+    loop Por cada índice i
+        P->>P: Obtener índices posteriores j
+        loop Por cada índice j
+            P->>P: Comprobar si i < j
+            alt i < j
+                P->>P: Crear Pareja(i, j)
+                P->>P: Agregar pareja al resultado
+            end
+        end
+    end
+
+    P-->>U: Vector de parejas
+```
