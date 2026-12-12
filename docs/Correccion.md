@@ -335,6 +335,9 @@ Las pruebas están en `app/src/test/scala/proyecto/SimilitudTest.scala` y se eje
 | `parejas`           | `n = 4` completo, `n = 0` y `n = 1`, `n = 2`, cantidad e `i < j`, sin repetidos y en orden     |
 | `parejasCandidatas` | índice vacío, conjuntos de un documento, pareja repetida, tres documentos, entradas mezcladas  |
 | `ranking`           | umbral inclusivo, empates, truncar a `p`, vacío, vector largo                                  |
+| `huella` | ejemplo 1 (4, 4 y 3 fragmentos), fragmento repetido cuenta una vez, menos de `k` palabras, `t - k + 1`, palabra repetida |
+|  `similitudes` | ejemplo  1 (1/3, 0 y 0), un fragmento común de tres, orden de las parejas, sin parejas, misma huella da 1, dos huellas vacías da 0 |
+| `indiceInvertido` |  fragmento inicial en d0 y d1, fragmento en los tres documentos, fragmento en un solo documento, índice completo de tres huellas, fragmento que nadie tiene, sin huellas |
 
 Cada caso corresponde a una parte de la demostración: los vacíos a los casos base, los 
 repetidos y los empates a los lemas, y las cantidades a las fórmulas.
@@ -348,7 +351,7 @@ Las funciones `huella`, `huellas`, `huellasPar`, `similitudes`, `indiceInvertido
 | Símbolo     | Significado                                                                                  |
 |-------------|----------------------------------------------------------------------------------------------|
 | $H_i$       | abrevia $H_k(d_i)$, la huella del documento $i$, cuando $k$ se sobreentiende                 |
-| $I(g)$      | $\lbrace\, i \mid g \in H_i \,\rbrace$: los documentos cuya huella contiene el fragmento $g$ |
+| $I(g)$      | $\lbrace\, i \mid 0 \le i < n \,\wedge\, g \in H_i \,\rbrace$: los documentos cuya huella contiene el fragmento $g$ |
 | $\tau$, $p$ | umbral y número máximo de resultados                                                         |
 
 **Resultados ya demostrados que se usan como hechos.**
@@ -538,7 +541,7 @@ El programa devuelve `Vector((0,1,0.75), (2,3,0.5), (0,2,0.0))`. Con `ps` vacío
 
 ### Especificación
 
-$f(hs)$ es el mapa cuyo dominio es $\lbrace\, g \mid \exists i : g \in H_i \,\rbrace$ y que a cada $g$ le asocia $I(g) = \lbrace\, i \mid g \in H_i \,\rbrace$.
+Sea $n$ la cantidad de huellas de $hs$. $f(hs)$ es el mapa cuyo dominio es $\lbrace\, g \mid \exists i : 0 \le i < n \,\wedge\, g \in H_i \,\rbrace$ y que a cada $g$ le asocia $I(g) = \lbrace\, i \mid 0 \le i < n \,\wedge\, g \in H_i \,\rbrace$.
 
 Se supone que $hs(i) = H_i$ para cada $i$, es decir, que $hs$ es el resultado $\text{huellas}(c, k)$.
 
