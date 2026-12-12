@@ -114,10 +114,12 @@ Si $t \ge k$, `fragmentos` devuelve exactamente $t - k + 1$ fragmentos, y ningun
 La huella $H_k(d)$ es el conjunto de esos fragmentos, y pasar una secuencia a conjunto no 
 puede aumentar su tamaño. Por lo tanto:
 
-$$\lvert H_k(d) \rvert \le t - k + 1$$
+$$\lvert H_k(d) \rvert \le \max(0,\ t - k + 1)$$
 
 Con igualdad si y solo si el documento no repite ningún fragmento, porque cada repetición 
-quita exactamente un elemento al conjunto. 
+quita exactamente un elemento al conjunto. Se escribe el máximo porque, para $t < k - 1$,
+$t - k + 1$ sería negativo y una cantidad de elementos no lo es. Si $t < k$ la huella es vacía, 
+no hay repetidos y la igualdad se cumple con 0.
 
 ## `jaccard`
 
@@ -146,6 +148,8 @@ $f(A, B) = f(B, A)$, porque la intersección y la unión son conmutativas.
 ## `parejas`
 
 ### Especificación
+
+Para $n \ge 0$:
 
 $$f(n) = \langle\, (i, j) \mid 0 \le i < j < n \,\rangle \quad \text{en orden lexicográfico}$$
 
@@ -183,9 +187,10 @@ Por lo tanto $\text{parejas}(n) == f(n)$. $\blacksquare$
 
 ### Especificación 
 
-Sea $idx$ un índice. El conjunto de candidatas es
+Sea $idx$ un índice cuyos valores son conjuntos de posiciones de documento, es decir, enteros
+no negativos. El conjunto de candidatas es 
 
-$$K(idx) = \lbrace\, (i, j) \mid i < j \ \wedge\ \exists g : i \in idx(g) \wedge j \in idx(g) \,\rbrace$$
+$$K(idx) = \lbrace\, (i, j) \mid 0 \le i < j \ \wedge\ \exists g : i \in idx(g) \wedge j \in idx(g) \, \rbrace$$
 
 Y la especificación $f(idx)$ es la secuencia de los elementos de $K(idx)$, sin repetir y en
 orden lexicográfico. 
@@ -237,8 +242,12 @@ Sobre las mediciones se define el orden $m_1 \prec m_2$, que en el código es `v
 
 $$m_1 \prec m_2 \iff s_1 > s_2 \ \vee\ \big( s_1 = s_2 \wedge ( i_1 < i_2 \vee ( i_1 = i_2 \wedge j_1 < j_2 ) ) \big)$$
 
-Donde $m_1 = (i_1, j_1, s_1)$ y $m_2 = (i_2, j_2, s_2)$. La especificación $f(ss, \tau, p)$ es:
-tomar las mediciones de $ss$ con $s \ge \tau$, ordenarlas según $\prec$ y dejar las primeras $p$.
+Donde $m_1 = (i_1, j_1, s_1)$ y $m_2 = (i_2, j_2, s_2)$. Se asume que cada medición de $ss$ cumple
+$0 \le i < j$ y $0 \le s \le 1$, que $0 \le \tau \le 1$ y que $p \ge 0$ (con $p = 0$ el resultado es vacío).
+
+La especificación $f(ss, \tau, p)$ es:
+tomar las mediciones de $ss$ con $s \ge \tau$,
+ordenarlas según $\prec$ y dejar las primeras $p$.
 
 ### Lema 1: $\prec$ es un orden total estricto 
 
