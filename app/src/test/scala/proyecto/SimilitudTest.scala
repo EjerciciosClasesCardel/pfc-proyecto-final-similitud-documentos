@@ -101,6 +101,9 @@ class SimilitudTest extends AnyFunSuite {
   // Pasos Propios : ---------------------------
 
   SimilitudTest.casos.foreach { e =>
+    val c: Corpus = e.palabras.zipWithIndex.map {
+      case (palabras, i) => (s"d$i", palabras)
+    }
     test(s"normalizar - ${e.nombre}") {
       assert(e.textos.map(normalizar) == e.palabras)
     }
@@ -108,6 +111,10 @@ class SimilitudTest extends AnyFunSuite {
     test(s"fragmentos - ${e.nombre}") {
       assert(e.palabras.map(fragmentos(_, e.k)) == e.ventanas)
     }
+    test(s"huella - ${e.nombre}") {
+      assert(c.map(huella(_, e.k)) == e.hs)
+    }
+    
   }
 }
 
