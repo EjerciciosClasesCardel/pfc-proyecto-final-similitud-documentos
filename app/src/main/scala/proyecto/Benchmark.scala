@@ -198,7 +198,7 @@ object Benchmark {
     println(s"| indiceInvertido | ${f1(tIndice)} | ${parte(tIndice)} | 2 tareas |")
     println(s"| parejasCandidatas | ${f1(tCandidatas)} | ${parte(tCandidatas)} | no se reparte |")
     println(s"| similitudes (sobre las candidatas) | ${f1(tSimilitudes)} | ${parte(tSimilitudes)} | hasta el corte |")
-    println(s"| ranking | ${f1(tRanking)} | ${parte(tRanking)} | no se reparte |")
+    println(f"| ranking | $tRanking%.3f | ${100.0 * tRanking / total}%.3f | no se reparte |")
     println(s"| Suma de las etapas (secuencial) | ${f1(total)} | 100.0 | |")
     println(s"| desplazar + fusionar (solo en la paralela) | ${f1(extra)} | ${parte(extra)} | no se reparte |")
     println()
@@ -224,5 +224,48 @@ object Benchmark {
       s"${f1(medidoS / medidoP)} veces.")
     println()
 
+    grillaYControl()
+  }
+
+  def profundidad(n: Int, corte: Int): Int =
+    if (n <= corte || n <= 1) n
+    else 1 + math.max(profundidad(n / 2, corte), profundidad(n - n / 2, corte))
+
+  def hojas(n: Int, corte: Int): Int =
+    if (n <= corte || n <= 1) 1
+    else hojas(n / 2, corte) + hojas(n - n / 2, corte)
+
+  def grillaYControl(): Unit = {
+    val cortes = Vector(4, 16, 64, 256, 1024)
+    val nucleos = Runtime.getRuntime.availableProcessors()
+    val reps = 10000
+    // c: costo experimental de una llamada parallel, en ms
+    val c = medir { (1 to reps).foreach(_ => common.parallel((), ()))} / reps
+    println(f"Costo experimental de una llamada a parallel: c = ${c * 1000}%.2f µs.")
+    println()
+    println("## Tabla 8: aceleración de similitudesPar por n y corte; entre paréntesis la estimada W / (D + W / P)")
+    println()
+    println("| n | parejas | secuencial (ms) | " + cortes.map(cc => s"corte = $cc").mkString(" | ") + " | control (corte = parejas) |")
+    println("|---|---|---|" + cortes.map(_ => "---|").mkString + "---|")
+    Vector(100, 200, 400).foreach { n =>
+      val hs = huellas(corpusAlAzar(n, t, v), k)
+      val ps = parejas(n)
+      val sec = medir(similitudes(hs, ps))
+      val celdas = cortes.map { cc =>
+        val est = ps.length / (profundidad(ps.length, cc) + ps.length.toDouble / nucleos)
+        f"${sec / medir(similitudesPar(hs, ps, cc))}%.2f ($est%.2f)"
+      }
+      val control = sec / medir(similitudesPar(hs, ps, ps.length))
+      val estControl = ps.length / (ps.length + ps.length.toDouble / nucleos)
+      println(f"| $n | ${ps.length} | ${f1(sec)} | " + celdas.mkString(" | ") + f" | $control%.2f ($estControl%.2f) |")
+    }
+
+    println()
+    println("Sobrecarga estimada de crear tareas con n = 400: c · (llamadas a parallel)")
+    val w = parejas(400).length
+    cortes.foreach { cc =>
+      val llamadas = hojas(w, cc) - 1
+      println(f"corte = $cc: $llamadas llamadas a parallel, ${c * llamadas}%.1f ms")
+    }
   }
 }

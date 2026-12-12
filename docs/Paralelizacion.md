@@ -44,24 +44,29 @@ vez y no se vuelve a subdividir. Por eso esta etapa no puede usar más de dos n�
 
 ## Condiciones de la medición
 
-| Parámetro                   | Valor                                    | 
-|-----------------------------|------------------------------------------|
-| Palabras por documento, `t` | 500                                      |
-| Vocabulario, `v`            | 40                                       |
-| Tamaño de fragmento, `k`    | 4                                        |
-| Corte                       | 128                                      |
-| Núcleos de la máquina       | 2 núcleos físicos, 4 hilos (`nproc` = 4) |
-| Versión de la JVM           | OpenJDK 17.0.20                          |
+| Parámetro                             | Valor                                   | 
+|---------------------------------------|-----------------------------------------|
+| Palabras por documento, `t`           | 500                                     |
+| Vocabulario, `v`                      | 40                                      |
+| Tamaño de fragmento, `k`              | 4                                       |
+| Corte                                 | 128                                     |
+| Equipo                                | MacBook Air M5, 16 GB de memoria        |
+| Sistema operativo                     | macOS 27.2.1                            |
+| Procesadores disponibles según la JVM | 10 (4 de rendimiento y 6 de eficiencia) |
+| Java                                  | OpenJDK 17.0.20.1                       |
+| Memoria de la JVM                     | `-Xms4g -Xmx4g`                         |
 
-Otros parámetros fijos: umbral 0,05 y `p` = 20. Computador: Acer Aspire A515-54, Procesador Intel Core i3-10110U de 2,10 GHz.
-Herramienta: ScalaMeter, con `withWarmer(new Warmer.Default) measure`. Las mediciones adicionales (otros valores de `t`,
+Otros parámetros fijos: umbral 0,05 y `p` = 20. 
+Herramienta: ScalaMeter 0.21, con `withWarmer(new Warmer.Default) measure`. Las mediciones adicionales (otros valores de `t`,
 de corte, de `v` y `k`) están en el anexo, al final.
 
 **Método.**
 Cada punto se mide con ScalaMeter después de dejar que la JVM se caliente con `Warmer.Default`, para no medir la
-compilación inicial. ScalaMeter nos devuelve un solo valor por punto; no guardamos las corridas individuales ni la
-desviación. El corpus de cada fila se genera con `corpusAlAzar`, así que filas distintas usan corpus distintos aunque
-tengan los mismos parámetros. Mientras las medíamos no se usó el computador para nada más.
+compilación inicial. Hicimos tres corridas completas, con cinco minutos de pausa entre ellas, y cada tabla reporta la
+mediana de las tres. Donde hace falta, damos también el rango (mínimo y máximo). Cada corrida genera sus corpus con 
+`corpusAlAzar`, así que el número de parejas candidatas cambia un poco de una corrida a otra, y filas distintas usan
+corpus distintos aunque tengan los mismos parámetros. Las tres corridas se hicieron con el equipo conectado a la 
+corriente y sin otros programas abiertos; el sistema no registró avisos térmicos ni de rendimiento. 
 
 **Alcance.**
 Los tiempos dependen de la máquina: cuántos núcleos reales tiene, su frecuencia y su memoria cambian las cifras.
@@ -70,33 +75,35 @@ sentido de las tendencias.
 
 ## Tabla 1: la solución directa contra su versión paralela
 
-| Docs `n` | Secuencial (ms) | Paralela (ms) | Aceleración (%) |
-|----------|-----------------|---------------|-----------------|
-| 50       | 50,4            | 29,0          | 42,4            |
-| 100      | 204,2           | 96,9          | 52,6            |
-| 200      | 1233,0          | 546,3         | 55,7            |
-| 400      | 4889,5          | 2158,7        | 55,9            |
+| Docs `n` | Secuencial (ms) | Paralela (ms) | Aceleración (%) | Veces | Rango de veces |
+|----------|-----------------|---------------|-----------------|-------|----------------|
+| 50       | 22,0            | 5,9           | 73,3            | 3,8   | 3,7 a 3,8      |
+| 100      | 79,3            | 17,3          | 78,3            | 4,6   | 4,5 a 4,7      |
+| 200      | 291,0           | 52,3          | 82,0            | 5,6   | 5,5 a 5,6      |
+| 400      | 1141,2          | 209,0         | 81,7            | 5,5   | 5,5 a 5,7      |
 
-La aceleración es (secuencial - paralela) / secuencial. En el texto del análisis también damos "veces" = secuencial /
-paralela.
+La aceleración es (secuencial - paralela) / secuencial. "Veces" = secuencial / paralela, y es la mediana de las tres 
+razones, una por corrida; por eso puede no coincidir exactamente con el cociente de las dos columnas de tiempos.
 
 ## Tabla 2: los dos algoritmos secuenciales, y cuántas parejas sobreviven
 
 | Docs `n` | Parejas totales | Candidatas | Directo (ms) | Con índice (ms) |
 |----------|-----------------|------------|--------------|-----------------|
-| 50       | 1225            | 110        | 50,4         | 74,5            |
-| 100      | 4950            | 445        | 204,2        | 179,0           |
-| 200      | 19900           | 1697       | 1233,0       | 536,8           |
-| 400      | 79800           | 6952       | 4889,5       | 1370,8          |
+| 50       | 1225            | 113        | 22,0         | 23,2            |
+| 100      | 4950            | 439        | 79,3         | 53,7            |
+| 200      | 19900           | 1743       | 291,0        | 133,8           |
+| 400      | 79800           | 7019       | 1141,2       | 367,4           |
+
+Las candidatas son la mediana de las tres corridas; cambian porque cada corrida genera corpus nuevos. 
 
 ## Tabla 3: la solución con índice, secuencial contra paralela
 
-| Docs `n` | Con índice (ms) | Con índice paralela (ms) | Aceleración (%) |
-|----------|-----------------|--------------------------|-----------------|
-| 50       | 74,5            | 61,2                     | 17,9            |
-| 100      | 179,0           | 134,9                    | 24,7            |
-| 200      | 536,8           | 435,3                    | 18,9            |
-| 400      | 1370,8          | 1120,7                   | 18,2            |
+| Docs `n` | Con índice (ms) | Con índice paralela (ms) | Aceleración (%) | Veces | Rango de veces |
+|----------|-----------------|--------------------------|-----------------|-------|----------------|
+| 50       | 23,2            | 18,8                     | 19,0            | 1,2   | 1,2 a 1,3      |
+| 100      | 53,7            | 39,4                     | 28,0            | 1,4   | 1,4 a 1,4      |
+| 200      | 133,8           | 95,1                     | 28,9            | 1,4   | 1,4 a 1,4      |
+| 400      | 367,4           | 212,9                    | 45,7            | 1,8   | 1,7 a 2,0      |
 
 ## Análisis
 
