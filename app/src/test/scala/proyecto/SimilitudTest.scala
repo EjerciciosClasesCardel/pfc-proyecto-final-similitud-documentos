@@ -448,6 +448,11 @@ class SimilitudTest extends AnyFunSuite {
       Vector(0.9, 0.8, 0.7, 0.6, 0.5, 0.3, 0.2, 0.1))
   }
 
+  test("ranking: un empate en el corte de p se rompe por posición") {
+    val ss: Vector[Medicion] = Vector(( 1, 2 , 0.5), (0, 3, 0.5), (0, 1, 0.5), (2, 3, 0.9))
+    assert(ranking(ss, 0.0, 3) == Vector((2, 3, 0.9), (0, 1, 0.5), (0, 3, 0.5)))
+  }
+
   // parejasCandidatas
 
   test("parejasCandidatas: un índice vacío no da parejas") {
