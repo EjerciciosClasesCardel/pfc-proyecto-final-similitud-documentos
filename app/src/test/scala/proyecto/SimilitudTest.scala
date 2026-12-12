@@ -104,6 +104,10 @@ class SimilitudTest extends AnyFunSuite {
     test(s"normalizar - ${e.nombre}") {
       assert(e.textos.map(normalizar) == e.palabras)
     }
+
+    test(s"fragmentos - ${e.nombre}") {
+      assert(e.palabras.map(fragmentos(_, e.k)) == e.ventanas)
+    }
   }
 }
 
