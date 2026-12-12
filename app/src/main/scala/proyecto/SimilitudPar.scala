@@ -25,13 +25,24 @@ object SimilitudPar {
    * calculan en paralelo. El orden de las mediciones es el de `ps`.
    */
   def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja],
-                     corte: Int): Vector[Medicion] = ???
+                     corte: Int): Vector[Medicion] = {
+    // Una pareja es indivisible, incluso cuando el corte vale uno.
+    if (ps.size <= 1 || ps.size < corte) similitudes(hs, ps)
+    else {
+      val (izquierda, derecha) = ps.splitAt(ps.size / 2)
+      val pendiente = task(similitudesPar(hs, derecha, corte))
+      val medidas = similitudesPar(hs, izquierda, corte)
+      medidas ++ pendiente.join()
+    }
+  }
 
   /**
    * Une dos índices. Cuando un fragmento está en los dos, el conjunto
    * resultante es la unión de los dos conjuntos de documentos.
    */
-  def fusionar(i1: Indice, i2: Indice): Indice = ???
+  def fusionar(i1: Indice, i2: Indice): Indice = i2.foldLeft(i1) { case (indice, (g, posiciones)) =>
+    indice.updated(g, indice.getOrElse(g, Set.empty[Int]) ++ posiciones)
+  }
 
   /**
    * Construye el índice de cada mitad en paralelo y los fusiona.
