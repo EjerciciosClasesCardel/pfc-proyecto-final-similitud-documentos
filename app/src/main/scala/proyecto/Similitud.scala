@@ -82,12 +82,13 @@ object Similitud {
    * aparecen; el vector vacío si el documento tiene menos de k palabras.
    */
   def fragmentos(ts: Vector[String], k: Int): Vector[Fragmento] = {
+    require(k >= 1, "El fragmento necesita al menos una palabra")
+    // Antes de cada llamada, acumulados contiene las ventanas anteriores a inicio.
     @annotation.tailrec
-    def loop(i: Int, acc: Vector[Fragmento]): Vector[Fragmento] =
-      if (i + k > ts.length) acc.reverse
-      else loop(i + 1, acc :+ ts.slice(i, i + k))
-
-    if (k <= 0) Vector.empty else loop(0, Vector.empty)
+    def avanzar(inicio: Int, acumulados: Vector[Fragmento]): Vector[Fragmento] =
+      if (inicio > ts.length - k) acumulados
+      else avanzar(inicio + 1, acumulados :+ ts.slice(inicio, inicio + k))
+    avanzar(0, Vector.empty)
   }
 
   /** El conjunto de fragmentos del documento: un repetido cuenta una vez. */
