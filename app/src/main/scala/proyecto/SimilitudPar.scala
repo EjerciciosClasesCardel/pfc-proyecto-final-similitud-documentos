@@ -25,7 +25,16 @@ object SimilitudPar {
    * calculan en paralelo. El orden de las mediciones es el de `ps`.
    */
   def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja],
-                     corte: Int): Vector[Medicion] = ???
+                     corte: Int): Vector[Medicion] = {
+    // Una pareja es indivisible, incluso cuando el corte vale uno.
+    if (ps.size <= 1 || ps.size < corte) similitudes(hs, ps)
+    else {
+      val (izquierda, derecha) = ps.splitAt(ps.size / 2)
+      val pendiente = task(similitudesPar(hs, derecha, corte))
+      val medidas = similitudesPar(hs, izquierda, corte)
+      medidas ++ pendiente.join()
+    }
+  }
 
   /**
    * Une dos índices. Cuando un fragmento está en los dos, el conjunto
