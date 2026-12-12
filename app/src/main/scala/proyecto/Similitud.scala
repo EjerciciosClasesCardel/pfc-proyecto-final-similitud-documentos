@@ -71,13 +71,10 @@ object Similitud {
    * Pasa el texto a minúsculas, convierte en separador todo carácter que no
    * sea letra o dígito y devuelve el vector de palabras no vacías.
    */
-  def normalizar(texto: String): Vector[String] =
-    texto.toLowerCase
-      .map(c => if (c.isLetterOrDigit) c else ' ')
-      .mkString
-      .split("\\s+")
-      .filter(_.nonEmpty)
-      .toVector
+  def normalizar(texto: String): Vector[String] = {
+    val palabras = "[\\p{L}\\p{Nd}]+".r
+    palabras.findAllIn(texto.toLowerCase(java.util.Locale.ROOT)).toVector
+  }
 
 
   /**
