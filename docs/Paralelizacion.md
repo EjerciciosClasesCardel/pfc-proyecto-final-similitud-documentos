@@ -138,20 +138,14 @@ Para ver el efecto del corte en tres tamaños se midió la aceleración de `simi
 
 ### 3. Efecto de `v` y `k` sobre las parejas candidatas
 
-Dos documentos comparten un fragmento de `k` palabras con una probabilidad que cae rápidamente al aumentar `k` o `v`, y
-el índice solo conserva las parejas que comparten al menos un fragmento. La tabla de supervivencia del anexo lo confirma
-(n = 100, t = 500):
+Dos documentos comparten un fragmento de `k` palabras con una probabilidad que cae rápidamente al aumentar `k` o `v`, y el índice solo conserva las parejas que comparten al menos un fragmento. La tabla de supervivencia del anexo lo confirma (n = 100, t = 500, mediana de tres corridas):
 
-- Con `v = 40`, pasar de `k = 3` a `k = 4` baja la fracción de 97,8% a 9,3%, y con `k = 5` queda en 0,2%.
-- Con `k = 4`, subir `v` de 20 a 40 la baja de 77,0% a 9,3%, y con `v = 100` queda en 0,2%.
+- Con `v = 40`, pasar de `k = 3` a `k = 4` baja la fracción de 97,7% a 8,7%, y con `k = 5` queda en 0,2%.
+- Con `k = 4`, subir `v` de 20 a 40 la baja de 76,5% a 8,7%, y con `v = 100` queda en 0,3%.
 
-En los extremos el experimento deja de ser informativo: con `v = 20` y `k = 3` sobreviven todas las parejas y el índice
-no descarta nada, y con `v = 400` casi ninguna sobrevive, de modo que no hay qué comparar. Por eso se trabajó en
-`v = 40` y `k = 4`, dentro del rango del 5 % al 80% que plantea el enunciado.
+En los extremos el experimento deja de ser informativo: con `v = 20` y `k = 3` sobreviven todas las parejas y el índice no descarta nada, y con `v = 400` casi ninguna sobrevive, de modo que no hay qué comparar. Por eso se trabajó en `v = 40` y `k = 4`, dentro del rango del 5% al 80% que plantea el enunciado.
 
-En las instancias de las tablas, la fracción medida fue 9,0% con n = 50 y n = 100, 8,5% con n = 200 y 8,7% con n = 400
-(110 de 1225, 445 de 4950, 1697 de 19900 y 6952 de 79800 parejas). Es estable respecto de n, como corresponde a una
-cantidad que depende de `v`, `k` y `t` y no del número de documentos.
+En las instancias de las tablas, la fracción medida fue 9,2% con n = 50, 8,9% con n = 100 y 8,8% con n = 200 y n = 400 (113 de 1225, 439 de 4950, 1743 de 19900 y 7019 de 79800 parejas). Es estable respecto de n, como corresponde a una cantidad que depende de `v`, `k` y `t` y no del número de documentos.
 
 ### 4. Índice invertido o paralelismo: cuál rinde más
 
@@ -219,16 +213,16 @@ fracción secuencial rinde más que aumentar el número de núcleos.
 
 Son las mediciones que usa el análisis además de las tres tablas principales.
 
-### Fracción de parejas que sobreviven al índice
+### Fracción de parejas que sobreviven al índice (%)
 
 Se midió con n = 100 y t = 500.
 
 | v \ k  | k = 3  | k = 4 | k = 5 |
 |--------|--------|-------|-------|
-| v = 20 | 100,0% | 77,0% | 7,1%  |
-| v = 40 | 97,8%  | 9,3%  | 0,2%  |
-| v = 100 | 21,2%  | 0,2%  | 0,0%  |
-| v = 400 | 0,2%   | 0,0%  | 0,0%  |
+| v = 20 | 100,0| 76,5 | 7,0  |
+| v = 40 | 97,7 | 8,7  | 0,2  |
+| v = 100 | 21,7  | 0,3  | 0,0  |
+| v = 400 | 0,4  | 0,0  | 0,0  |
 
 ### Tabla 4: cada etapa por separado (ms)
 
