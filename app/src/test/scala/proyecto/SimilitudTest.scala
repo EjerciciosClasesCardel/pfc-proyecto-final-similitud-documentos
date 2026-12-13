@@ -97,4 +97,103 @@ class SimilitudTest extends AnyFunSuite {
     assert(detectarDirecto(c1, 3, 0.2, 5) == detectarConIndice(c1, 3, 0.2, 5))
     assert(detectarDirecto(c2, 3, 0.3, 5) == detectarConIndice(c2, 3, 0.3, 5))
   }
+
+  // Pasos Propios : ---------------------------
+
+  SimilitudTest.casos.foreach { e =>
+    val c: Corpus = e.palabras.zipWithIndex.map {
+      case (palabras, i) => (s"d$i", palabras)
+    }
+    test(s"normalizar - ${e.nombre}") {
+      assert(e.textos.map(normalizar) == e.palabras)
+    }
+
+    test(s"fragmentos - ${e.nombre}") {
+      assert(e.palabras.map(fragmentos(_, e.k)) == e.ventanas)
+    }
+    test(s"huella - ${e.nombre}") {
+      assert(c.map(huella(_, e.k)) == e.hs)
+    }
+    
+  }
 }
+
+private[proyecto] object SimilitudTest {
+  private def g(texto: String): Fragmento = texto.split(" ").toVector
+
+  case class Caso(nombre: String, k: Int, umbral: Double, tope: Int, corte: Int,
+                  textos: Vector[String], palabras: Vector[Vector[String]],
+                  ventanas: Vector[Vector[Fragmento]], hs: Vector[Huella], indice: Indice,
+                  pares: Vector[Pareja], medidas: Vector[Medicion],
+                  candidatas: Vector[Pareja], resultado: Vector[Medicion])
+
+
+
+  // Los resultados esperados están escritos aquí, independientemente del detector.
+  val casos = Vector(
+    Caso("ventanas repetidas", 2, 0, 3, 1,
+      Vector("SOL,sol;SOL", "Sol-sol MAR", "mar luz"),
+      Vector(Vector("sol", "sol", "sol"), Vector("sol", "sol", "mar"), Vector("mar", "luz")),
+      Vector(Vector(g("sol sol"), g("sol sol")), Vector(g("sol sol"), g("sol mar")), Vector(g("mar luz"))),
+      Vector(Set[Fragmento](g("sol sol")), Set[Fragmento](g("sol sol"), g("sol mar")), Set[Fragmento](g("mar luz"))),
+      Map(g("sol sol") -> Set(0, 1),
+        g("sol mar") -> Set(1),
+        g("mar luz") -> Set(2)),
+      Vector((0, 1), (0, 2), (1, 2)),
+      Vector((0, 1, 0.5), (0, 2, 0), (1, 2, 0)),
+      Vector((0, 1)),
+      Vector((0, 1, 0.5), (0, 2, 0), (1, 2, 0))),
+    Caso("palabras acentuadas y empate", 1, 0.5, 2, 2,
+      Vector("Árbol 7", "7_ÁRBOL", "7", "luz"),
+      Vector(Vector("árbol", "7"), Vector("7", "árbol"), Vector("7"), Vector("luz")),
+      Vector(Vector(g("árbol"), g("7")), Vector(g("7"), g("árbol")), Vector(g("7")), Vector(g("luz"))),
+      Vector(Set[Fragmento](g("árbol"), g("7")), Set[Fragmento](g("7"), g("árbol")), Set[Fragmento](g("7")), Set[Fragmento](g("luz"))),
+      Map(g("árbol") -> Set(0, 1),
+        g("7") -> Set(0, 1, 2),
+        g("luz") -> Set(3)),
+      Vector((0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)),
+      Vector((0, 1, 1), (0, 2, 0.5), (0, 3, 0), (1, 2, 0.5), (1, 3, 0), (2, 3, 0)),
+      Vector((0, 1), (0, 2), (1, 2)),
+      Vector((0, 1, 1), (0, 2, 0.5))),
+    Caso("documentos cortos", 2, 0, 4, 3,
+      Vector("?!", "uno", "uno+dos", "dos/uno"),
+      Vector(Vector(), Vector("uno"), Vector("uno", "dos"), Vector("dos", "uno")),
+      Vector(Vector(), Vector(), Vector(g("uno dos")), Vector(g("dos uno"))),
+      Vector(Set[Fragmento](), Set[Fragmento](), Set[Fragmento](g("uno dos")), Set[Fragmento](g("dos uno"))),
+      Map(g("uno dos") -> Set(2),
+        g("dos uno") -> Set(3)),
+      Vector((0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)),
+      Vector((0, 1, 0), (0, 2, 0), (0, 3, 0), (1, 2, 0), (1, 3, 0), (2, 3, 0)),
+      Vector(),
+      Vector((0, 1, 0), (0, 2, 0), (0, 3, 0), (1, 2, 0))),
+    Caso("copia entre mitades", 2, 1, 2, 4,
+      Vector("Río AZUL", "otra cosa", "río...azul", "RÍO azul", "fin"),
+      Vector(Vector("río", "azul"), Vector("otra", "cosa"), Vector("río", "azul"), Vector("río", "azul"), Vector("fin")),
+      Vector(Vector(g("río azul")), Vector(g("otra cosa")), Vector(g("río azul")), Vector(g("río azul")), Vector()),
+      Vector(Set[Fragmento](g("río azul")), Set[Fragmento](g("otra cosa")), Set[Fragmento](g("río azul")), Set[Fragmento](g("río azul")), Set[Fragmento]()),
+      Map(g("río azul") -> Set(0, 2, 3),
+        g("otra cosa") -> Set(1)),
+      Vector((0, 1), (0, 2), (0, 3), (0, 4), (1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4)),
+      Vector((0, 1, 0), (0, 2, 1), (0, 3, 1), (0, 4, 0), (1, 2, 0), (1, 3, 0), (1, 4, 0), (2, 3, 1), (2, 4, 0), (3, 4, 0)),
+      Vector((0, 2), (0, 3), (2, 3)),
+      Vector((0, 2, 1), (0, 3, 1))),
+    Caso("solapamiento parcial", 2, 0.3, 8, 128,
+      Vector("a,b,c,d", "a b c x", "b c d", "x:y:z"),
+      Vector(Vector("a", "b", "c", "d"), Vector("a", "b", "c", "x"), Vector("b", "c", "d"), Vector("x", "y", "z")),
+      Vector(Vector(g("a b"), g("b c"), g("c d")), Vector(g("a b"), g("b c"), g("c x")), Vector(g("b c"), g("c d")), Vector(g("x y"), g("y z"))),
+      Vector(Set[Fragmento](g("a b"), g("b c"), g("c d")), Set[Fragmento](g("a b"), g("b c"), g("c x")), Set[Fragmento](g("b c"), g("c d")), Set[Fragmento](g("x y"), g("y z"))),
+      Map(g("a b") -> Set(0, 1),
+        g("b c") -> Set(0, 1, 2),
+        g("c d") -> Set(0, 2),
+        g("c x") -> Set(1),
+        g("x y") -> Set(3),
+        g("y z") -> Set(3)),
+      Vector((0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)),
+      Vector((0, 1, 0.5), (0, 2, 2.0 / 3.0), (0, 3, 0), (1, 2, 0.25), (1, 3, 0), (2, 3, 0)),
+      Vector((0, 1), (0, 2), (1, 2)),
+      Vector((0, 2, 2.0 / 3.0), (0, 1, 0.5))))
+}
+
+
+
+

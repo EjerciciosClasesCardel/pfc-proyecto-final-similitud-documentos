@@ -61,4 +61,19 @@ class SimilitudParTest extends AnyFunSuite {
     assert(detectarDirectoPar(c2, 3, 0.3, 5, 2) == directo)
     assert(detectarConIndicePar(c2, 3, 0.3, 5, 2) == directo)
   }
+
+  // Pasos Propios : ---------------------------
+  SimilitudTest.casos.foreach { e =>
+    val c: Corpus = e.palabras.zipWithIndex.map { case (ts, i) => ("D" + i, ts) }
+
+    test(s"similitudesPar - ${e.nombre}") {
+      assert(similitudesPar(e.hs, e.pares.reverse, e.corte) == e.medidas.reverse)
+    }
+    test(s"fusionar - ${e.nombre}") {
+      val medio = c.size / 2
+      val a = e.indice.map { case (g, ids) => g -> ids.filter(_ < medio) }.filter(_._2.nonEmpty)
+      val b = e.indice.map { case (g, ids) => g -> ids.filter(_ >= medio) }.filter(_._2.nonEmpty)
+      assert(fusionar(a, b) == e.indice)
+    }
+  }
 }

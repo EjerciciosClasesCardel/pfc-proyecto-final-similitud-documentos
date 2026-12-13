@@ -71,13 +71,10 @@ object Similitud {
    * Pasa el texto a minúsculas, convierte en separador todo carácter que no
    * sea letra o dígito y devuelve el vector de palabras no vacías.
    */
-  def normalizar(texto: String): Vector[String] =
-    texto.toLowerCase
-      .map(c => if (c.isLetterOrDigit) c else ' ')
-      .mkString
-      .split("\\s+")
-      .filter(_.nonEmpty)
-      .toVector
+  def normalizar(texto: String): Vector[String] = {
+    val palabras = "[\\p{L}\\p{Nd}]+".r
+    palabras.findAllIn(texto.toLowerCase(java.util.Locale.ROOT)).toVector
+  }
 
 
   /**
@@ -85,22 +82,20 @@ object Similitud {
    * aparecen; el vector vacío si el documento tiene menos de k palabras.
    */
   def fragmentos(ts: Vector[String], k: Int): Vector[Fragmento] = {
+    require(k >= 1, "El fragmento necesita al menos una palabra")
+    // Antes de cada llamada, acumulados contiene las ventanas anteriores a inicio.
     @annotation.tailrec
-    def loop(i: Int, acc: Vector[Fragmento]): Vector[Fragmento] =
-      if (i + k > ts.length) acc.reverse
-      else loop(i + 1, acc :+ ts.slice(i, i + k))
-
-    if (k <= 0) Vector.empty else loop(0, Vector.empty)
+    def avanzar(inicio: Int, acumulados: Vector[Fragmento]): Vector[Fragmento] =
+      if (inicio > ts.length - k) acumulados
+      else avanzar(inicio + 1, acumulados :+ ts.slice(inicio, inicio + k))
+    avanzar(0, Vector.empty)
   }
 
   /** El conjunto de fragmentos del documento: un repetido cuenta una vez. */
-  def huella(d: Documento, k: Int): Huella =
-    fragmentos(palabrasDoc(d), k).toSet
-
+  def huella(d: Documento, k: Int): Huella = fragmentos(palabrasDoc(d), k).toSet
 
   /** Una huella por documento del corpus, en el mismo orden. */
-  def huellas(c: Corpus, k: Int): Vector[Huella] =
-    c.map(d => huella(d, k))
+  def huellas(c: Corpus, k: Int): Vector[Huella] = c.map(d => huella(d, k))
 
   /**
    * Índice de Jaccard de dos huellas, el tamaño de la intersección sobre el de
