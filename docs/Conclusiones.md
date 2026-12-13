@@ -28,3 +28,14 @@ ni siquiera gana (23,2 ms contra 22,0 ms del directo), porque construirlo tiene 
 Si empezara de nuevo, cambiaría `parejasCandidatas`: hoy genera todas las parejas hasta el mayor índice y las filtra, en vez
 de construir directamente las candidatas. No medí esa alternativa, así que es una opinión, el beneficio sería pequeño porque
 la etapa pesa menos del 5%.
+
+## Katherine
+
+Me encargué de `huella`, `huellas`, `similitudes`, `indiceInvertido`, `huellasPar` y `detectarDirectoPar`. También aporté en la elaboración de los diferentes documentos del proyecto.
+
+Durante el desarrollo aprendí cómo dividir un documento en fragmentos de k palabras y cómo comparar dos documentos para saber qué tan similares son. También comprendí que el índice invertido nos ayuda a evitar comparaciones innecesarias, ya que permite identificar los documentos que tienen fragmentos en común.
+
+Algo que no esperaba era que, al utilizar 10 procesadores, no se alcanzara el rendimiento esperado: el modelo teórico estimaba que la versión paralela de `similitudes` sería casi 10 veces más rápida con n = 400 (documentos), pero en las pruebas solo obtuvimos una mejora de 5,63 veces, un poco más de la mitad de lo esperado. Una posible explicación es que el Mac tiene 4 núcleos de rendimiento y 6 de eficiencia, y no todos aportan lo mismo, aunque no realizamos pruebas para comprobarlo. Con estos resultados aprendí que aumentar la cantidad de procesadores no significa que el programa vaya a ser proporcionalmente más rápido.
+
+Si volviera a realizar el proyecto, intentaría dividir el trabajo del índice invertido en más partes para aprovechar mejor los procesadores y realizaría nuevas pruebas para comprobar si esto mejora los tiempos de ejecución.
+
