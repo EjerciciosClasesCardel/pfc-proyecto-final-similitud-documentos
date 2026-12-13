@@ -76,4 +76,10 @@ class SimilitudParTest extends AnyFunSuite {
       assert(fusionar(a, b) == e.indice)
     }
   }
+      test(s"indiceInvertidoPar - ${e.nombre}") {
+      assert(indiceInvertidoPar(e.hs) == e.indice)
+    }
+    test(s"detectarDirectoPar - ${e.nombre}") {
+      assert(detectarDirectoPar(c, e.k, e.umbral, e.tope, e.corte) == e.resultado)
+    }
 }

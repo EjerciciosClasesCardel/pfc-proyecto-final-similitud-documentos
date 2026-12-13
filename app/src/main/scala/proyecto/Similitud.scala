@@ -95,25 +95,38 @@ object Similitud {
   def huella(d: Documento, k: Int): Huella = fragmentos(palabrasDoc(d), k).toSet
 
   /** Una huella por documento del corpus, en el mismo orden. */
-  def huellas(c: Corpus, k: Int): Vector[Huella] = c.map(d => huella(d, k))
+ def huellas(c: Corpus, k: Int): Vector[Huella] = c.map(d => huella(d, k))
 
   /**
    * Índice de Jaccard de dos huellas, el tamaño de la intersección sobre el de
    * la unión. Dos huellas vacías dan cero y no dividen por cero.
    */
-  def jaccard(h1: Huella, h2: Huella): Double = ???
-
+   def jaccard(h1: Huella, h2: Huella): Double = {
+    val (menor, mayor) = if (h1.size <= h2.size) (h1, h2) else (h2, h1)
+    val comunes = menor.count(mayor.contains)
+    // Cada fragmento común se contó dos veces al sumar ambos tamaños.
+    val union = h1.size.toLong + h2.size - comunes
+    if (union == 0) 0.0 else comunes.toDouble / union
+  }
   /** Las n (n - 1) / 2 parejas (i, j) con i < j, en orden. */
-  def parejas(n: Int): Vector[Pareja] = ???
+  def parejas(n: Int): Vector[Pareja] = (for {
+      i <- 0 until n
+      j <- i + 1 until n
+    } yield (i, j)).toVector
+
 
   /** La similitud de cada pareja que se le pase, en el mismo orden. */
-  def similitudes(hs: Vector[Huella], ps: Vector[Pareja]): Vector[Medicion] = ???
+  def similitudes(hs: Vector[Huella], ps: Vector[Pareja]): Vector[Medicion] = ps.map { case (i, j) => (i, j, jaccard(hs(i), hs(j))) }
 
   /**
    * El mapa de cada fragmento al conjunto de documentos donde aparece, con los
    * documentos identificados por su posición en el vector de huellas.
    */
-  def indiceInvertido(hs: Vector[Huella]): Indice = ???
+    def indiceInvertido(hs: Vector[Huella]): Indice = hs.indices.foldLeft(Map.empty[Fragmento, Set[Int]]) { (indice, i) =>
+      hs(i).foldLeft(indice) { (parcial, g) =>
+        parcial.updated(g, parcial.getOrElse(g, Set.empty[Int]) + i)
+      }
+    }
 
   /**
    * Las parejas que comparten al menos un fragmento, sin repetir y ordenadas.
