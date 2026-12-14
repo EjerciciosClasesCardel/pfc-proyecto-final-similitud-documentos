@@ -62,7 +62,7 @@ class SimilitudParTest extends AnyFunSuite {
     assert(detectarConIndicePar(c2, 3, 0.3, 5, 2) == directo)
   }
 
-  // Pasos Propios : ---------------------------
+  // Pruebas propias: ---------------
   SimilitudTest.casos.foreach { e =>
     val c: Corpus = e.palabras.zipWithIndex.map { case (ts, i) => ("D" + i, ts) }
     test(s"huellasPar - ${e.nombre}") {

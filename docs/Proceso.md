@@ -1,11 +1,5 @@
 # Informe de procesos
 
-| Integrante | Código |
-|---|---|
-| Karen Dayana Sepulveda Rendón | 2559773 |
-| John Freddy Hurtado Valencia | 2559863 |
-| Maria Valentina Ospina Espinosa | 2559760 |
-
 ## De palabras a parejas
 
 Tomemos «sur sur sur mar» con $k=2$. Al mover una palabra el inicio de la ventana aparecen, en orden, $(sur,sur)$, $(sur,sur)$ y $(sur,mar)$. Conservamos las tres ventanas en `fragmentos` porque representan tres posiciones distintas. En `huella` pasamos a un conjunto y quedan dos elementos. Esta distinción explica por qué repetir un párrafo puede aumentar la longitud del texto sin aumentar su similitud en la misma proporción.
