@@ -14,7 +14,7 @@ import Similitud._
  * firmas no se modifican, y cada versión paralela tiene que dar exactamente lo
  * mismo que su versión secuencial.
  */
-object  SimilitudPar {
+object SimilitudPar {
 
   /** Resume las dos mitades del corpus en paralelo. */
   def huellasPar(c: Corpus, k: Int): Vector[Huella] = {
@@ -45,13 +45,8 @@ object  SimilitudPar {
    * resultante es la unión de los dos conjuntos de documentos.
    */
   def fusionar(i1: Indice, i2: Indice): Indice = i2.foldLeft(i1) { case (indice, (g, posiciones)) =>
-<<<<<<< HEAD
     indice.updated(g, indice.getOrElse(g, Set.empty[Int]) ++ posiciones)
   }
-=======
-      indice.updated(g, indice.getOrElse(g, Set.empty[Int]) ++ posiciones)
-    }
->>>>>>> 71582ff (Actualiza SimilitudPar)
 
   /**
    * Construye el índice de cada mitad en paralelo y los fusiona.

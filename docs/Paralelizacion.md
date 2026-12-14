@@ -120,3 +120,16 @@ Para comparar **el mismo trabajo** estimamos el tiempo en serie de las etapas qu
 La suma de medianas de las etapas ejecutadas en serie da una referencia de $W=785,23$ ms. Las tres etapas seriales suman 172,32 ms. Su fracción estimada es $f=172,32/785,23≈0,219$. La ley de Amdahl da $S(P)=1/(f+(1-f)/P)$. Así, $S(8)≈3,15$ y el techo ideal con recursos ilimitados es $1/f≈4,56$.
 
 Las huellas y el índice local admiten solo dos ramas. Incluso con ocho trabajadores ideales para comparar candidatas, el factor que resulta de esta distribución es $W/(172,32+(76,11+264,35)/2+272,45/8)≈2,09$. La medición completa dio $W/433,41≈1,81$ con esa misma referencia. La tabla 3 usa como base el tiempo real del algoritmo secuencial con índice, que evita la fusión. Estas estimaciones suman medianas tomadas por separado; el tiempo completo también depende de las asignaciones de memoria y de la planificación de tareas.
+
+## Segunda ejecución de control
+
+Repetimos el experimento completo con la misma JVM, los mismos corpus y tres muestras por operación. En los cuatro tamaños, los rankings de las cuatro versiones coincidieron exactamente antes de medir. Se reprodujeron las ocho cantidades del barrido de vocabulario y el corte 512 volvió a ganar, con 45,66 ms para 4950 parejas. La tabla muestra las medianas de esta segunda ejecución por separado.
+
+| Documentos | Candidatas | Directo sec. (ms) | Directo par. (ms) | Índice sec. (ms) | Índice par. (ms) |
+|---:|---:|---:|---:|---:|---:|
+| 50 | 90 | 54,79 | 21,20 | 41,93 | 49,06 |
+| 100 | 396 | 205,31 | 135,60 | 109,97 | 119,67 |
+| 200 | 1588 | 1000,82 | 172,46 | 258,35 | 230,52 |
+| 400 | 6231 | 3012,00 | 649,18 | 531,73 | 444,17 |
+
+Con 50 documentos se invirtió el orden de las dos versiones con índice. En la primera ejecución el paralelismo ahorró 29,85 ms y en la segunda costó 7,13 ms adicionales. Por eso evitamos fijar un tamaño mínimo universal para paralelizar. Con 400 documentos, en ambas ejecuciones ganó el índice paralelo. En la segunda, cambiar de algoritmo en serie dio un factor de $3012/531{,}729 \approx 5{,}66$ y paralelizar después el índice aportó un factor adicional de $531{,}729/444{,}165 \approx 1{,}20$.

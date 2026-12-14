@@ -1,5 +1,11 @@
 # Informe de procesos
 
+| Integrante | Código |
+|---|---|
+| Karen Dayana Sepulveda Rendón | 2559773 |
+| John Freddy Hurtado Valencia | 2559863 |
+| Maria Valentina Ospina Espinosa | 2559760 |
+
 ## De palabras a parejas
 
 Tomemos «sur sur sur mar» con $k=2$. Al mover una palabra el inicio de la ventana aparecen, en orden, $(sur,sur)$, $(sur,sur)$ y $(sur,mar)$. Conservamos las tres ventanas en `fragmentos` porque representan tres posiciones distintas. En `huella` pasamos a un conjunto y quedan dos elementos. Esta distinción explica por qué repetir un párrafo puede aumentar la longitud del texto sin aumentar su similitud en la misma proporción.
@@ -68,7 +74,7 @@ Si la rama derecha acaba primero, la concatenación sigue teniendo la misma orie
 
 Estas son las traducciones de las comprensiones empleadas:
 
-- En `parejas`, `indices.flatMap(i => (i + 1 until n).map(j => (i, j)))` recorre solamente la mitad superior de la matriz de comparaciones. Para $n=3$ produce $(0,1),(0,2),(1,2)$.
+- En `parejas`, `(0 until n).flatMap(i => (i + 1 until n).map(j => (i, j))).toVector` recorre solamente la mitad superior de la matriz de comparaciones. Para $n=3$ produce $(0,1),(0,2),(1,2)$.
 - En el complemento del ranking con umbral cero, el iterador exterior también usa `flatMap`. El interior aplica `withFilter` para descartar las parejas ya medidas y `map` para formar $(i,j,0)$. Su evaluación es perezosa y `take` se detiene al llenar los puestos libres.
 - En el experimento, el barrido de vocabulario y longitud de ventana equivale a `vocabularios.flatMap(v => longitudes.map(k => medirRegimen(v,k)))`, donde `medirRegimen` representa el cuerpo de la comprensión. Cada combinación aporta una fila.
 
