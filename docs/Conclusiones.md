@@ -1,16 +1,7 @@
 # Conclusiones
 
-Reemplace el contenido de este archivo por las conclusiones de su equipo.
+Con 400 documentos, el índice cambió cuántas comparaciones llegaron a Jaccard. El índice descartó 73 569 de las 79 800 posibilidades sin perder ninguna coincidencia. El detector secuencial bajó de 3118,16 a 610,95 ms. Repartir después el detector con índice lo llevó a 433,41 ms. Esto explica por qué sumar trabajadores produjo una segunda ganancia más pequeña: una parte importante del tiempo ya se iba en construir y fusionar mapas.
 
-Lo que se espera aquí no es un resumen de lo que ya dicen los otros tres
-informes. Son las cosas que el equipo aprendió haciendo el proyecto y que no
-estaban en el enunciado:
+La operación que revisaríamos primero es la fusión. Solo unir los dos mapas del corpus mayor tomó 131,21 ms. Una alternativa para otro experimento sería repartir las claves por fragmento, de modo que una misma clave tenga siempre un responsable. Esa estrategia ahorraría uniones finales, pero tendría que pagar el reparto inicial. Para decidir si conviene habría que cronometrar el detector completo sobre los mismos corpus. También queda pendiente comprobar cuánto cambian los cortes con documentos más largos, con vocabulario natural o con muchas copias del mismo texto.
 
-- Qué resultó distinto de lo que esperaban antes de medir.
-- Qué decisión de diseño cambiarían si volvieran a empezar.
-- Dónde está, a su juicio, el límite de esta solución: con qué tamaño de corpus
-  dejaría de servir, y qué habría que cambiar para pasar de ahí.
-- Qué quedó sin resolver.
-
-Dos o tres párrafos bastan. Una conclusión que vale es la que alguien que no
-hizo el proyecto puede leer y aprender algo.
+El límite del índice aparece cuando un fragmento es muy frecuente. Si está en los $n$ documentos, una sola entrada ya genera $\binom{n}{2}$ candidatas. Con 10 000 documentos serían 49 995 000 parejas antes del ranking. Es una consecuencia del algoritmo, no una medición de memoria de esta máquina. Para ese régimen estudiaríamos procesar parejas por bloques y mantener los mejores $p$ resultados, cuidando la deduplicación y el desempate entre bloques. Las mediciones actuales llegan a 400 documentos y tampoco evalúan la calidad del detector para reconocer paráfrasis.
