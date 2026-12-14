@@ -1,279 +1,62 @@
-# Ejemplo de informe de corrección
+# Informe de corrección
 
-Fundamentos de Programación Funcional y Concurrente.
-Documento realizado por el docente Juan Francisco Díaz.
+El resultado es un vector de ternas $(i,j,s)$ con $i<j$. Los identificadores de texto pueden repetirse porque el algoritmo distingue documentos por **posición**. Suponemos $k\ge1$, $0\le\tau\le1$ y $p\ge1$. El desempate usa primero $i$ y luego $j$, ambos en orden creciente.
 
-## 1. Argumentar la corrección de programas recursivos
+## De texto a huellas
 
-Sea $f : A \to B$ una función, y $A$ un conjunto definido recursivamente
-(recordar la definición de Matemáticas Discretas I), como por ejemplo los
-naturales o las listas.
+**Normalización.** Después de pasar el texto a minúsculas con una configuración regional fija, el patrón reconoce cada bloque maximal y no vacío de letras o dígitos decimales Unicode. Dos bloques consecutivos están separados por al menos un carácter que queda fuera del patrón. Recorrer las coincidencias de izquierda a derecha conserva el orden e incluye exactamente las palabras solicitadas. Por ejemplo, «ÁRBOL_7» produce $\langle árbol,7\rangle$.
 
-Sea $P_f$ un programa recursivo (lineal o en árbol) desarrollado en Scala (o en
-cualquier lenguaje de programación) hecho para calcular $f$:
+**Fragmentos.** Sea $t$ la longitud de la entrada y $m=\max(0,t-k+1)$. Para $0\le j<m$, sea $g_j=ts[j:j+k]$, con extremo derecho excluido. Probamos por inducción sobre las llamadas que el estado de `avanzar` satisface
 
-```scala
-def Pf(a: A): B = { // Pf recibe a de tipo A, y devuelve f(a) de tipo B
-  ...
-}
-```
+$$
+0\le i\le m,\qquad A=\langle g_0,\ldots,g_{i-1}\rangle.
+$$
 
-¿Cómo argumentar que $P_f(a)$ siempre devuelve $f(a)$ como respuesta? Es decir,
-¿cómo argumentar que $P_f$ es correcto con respecto a su especificación?
+En la llamada inicial $i=0$ y $A$ está vacío. Si $i<m$, todavía caben $k$ palabras. Sustituir el cuerpo de la función en ese estado da $\operatorname{avanzar}(i+1,A\,\Vert\,\langle g_i\rangle)$, que conserva el invariante. La cantidad $m-i$ decrece en uno hasta cero. Al terminar, $A$ contiene todas las ventanas completas en orden. Esto también cubre $t<k$, donde la primera llamada entrega el vector vacío.
 
-La respuesta es sencilla: demostrando el siguiente teorema.
+**Huella y huellas.** Convertir las $m$ ventanas a conjunto elimina todas las apariciones posteriores de cada fragmento. Por tanto $|H_k(d)|\le m$, con igualdad exactamente cuando las ventanas son distintas dos a dos. Para $t\ge k$ obtenemos la cota del enunciado, $t-k+1$. Para $t<k$ la huella tiene tamaño cero. Es importante usar el máximo con cero porque, por ejemplo, un documento de una palabra con $k=4$ tendría una cota negativa. Finalmente, `map` aplica este resultado a cada documento una vez, de modo que la entrada $i$ de `huellas` es $H_k(d_i)$.
 
-```math
-\forall a \in A : P_f(a) == f(a)
-```
+## Medición, índice y ranking
 
-Cuando uno tiene que demostrar que algo se cumple para todos los elementos de
-un conjunto definido recursivamente, es natural usar inducción estructural. En
-términos prácticos, esto significa demostrar que:
+**Jaccard.** Contar los elementos de la huella más pequeña presentes en la otra da $a=|A\cap B|$. La unión tiene $u=|A|+|B|-a$ elementos. Si $u>0$, la división en punto flotante calcula $a/u$. Si $u=0$, ambas huellas están vacías y el programa aplica el valor convencional $0$.
 
-- Para cada valor básico $a$ de $A$, se tiene que $P_f(a) == f(a)$.
-- Para cada valor $a \in A$ construido recursivamente a partir de otro(s)
-  valor(es) $a' \in A$, se tiene que
-  $P_f(a') == f(a') \rightarrow P_f(a) == f(a)$. (Esta es la hipótesis de
-  inducción).
+**Parejas y similitudes.** Para cada $i$ entre 0 y $n-1$, el generador interior recorre $j=i+1,\ldots,n-1$. Cada pareja válida tiene un único origen y el número total es $\sum_{i=0}^{n-1}(n-1-i)=n(n-1)/2$. `similitudes` transforma la pareja en $(i,j,J(H_i,H_j))$. Al aplicar `map` al vector recibido preserva incluso un orden distinto del natural o una pareja repetida.
 
-### Ejemplo: factorial recursivo
+**Índice invertido.** Tras procesar las primeras $r$ huellas, la entrada de $g$ contiene exactamente $\{i\mid 0\le i<r,\ g\in H_i\}$, entendiendo una clave ausente como el conjunto vacío. Esto vale al comenzar con el mapa vacío. En el paso $r$, cada $g\in H_r$ recibe el índice $r$ por unión y las otras claves conservan su contenido. Con $r=n$ obtenemos el índice completo. Procesar los documentos en otro orden conservando su posición original produce el mismo mapa por asociatividad, conmutatividad e idempotencia de la unión.
 
-Sea $f : \mathbb{N} \to \mathbb{N}$ la función que calcula el factorial de un
-número natural, es decir, $f(n) = n!$. Y sea $P_f$ el siguiente programa en
-Scala:
+**Candidatas.** Para un fragmento $g$, las combinaciones de dos posiciones de su lista ordenada son precisamente las parejas $i<j$ que contienen $g$ en ambas huellas. Unir esas combinaciones mediante un conjunto elimina repeticiones. Así,
 
-```scala
-def Pf(n: Int): Int = { // Pf recibe n de tipo Int, y devuelve n! de tipo Int
-  if (n == 0) 1 else n * Pf(n - 1)
-}
-```
+$$
+(i,j)\in Q \iff \exists g:\ i,j\in I(g)
+\iff H_i\cap H_j\ne\varnothing.
+$$
 
-Vamos a demostrar que $\forall n \in \mathbb{N} : P_f(n) == n!$
+Por contraposición, toda pareja fuera de $Q$ tiene intersección vacía y Jaccard cero, incluso si ambas huellas están vacías. El orden final de $Q$ es lexicográfico e independiente del recorrido del mapa.
 
-**Caso base:** $n = 0$
+**Ranking y detectores.** Filtrar por $s\ge\tau$ incluye la frontera. Ordenar por $(-s,i,j)$ coloca primero los puntajes altos y resuelve empates de forma determinista. Tomar los primeros $p$ implementa el tope. Con $\tau>0$ las parejas fuera de $Q$ desaparecen al filtrar, de modo que el detector con índice y el directo ordenan y truncan las mismas ternas.
 
-```math
-P_f(0) \rightarrow \text{if } (0 == 0)\ 1 \text{ else } 0 \ast P_f(-1) \rightarrow 1
-```
+Con $\tau=0$ hace falta un paso adicional. Dos documentos sin palabras comunes son un contraejemplo a descartar todos los ceros. Las candidatas tienen similitud estrictamente positiva y ocupan los primeros puestos. Si quedan cupos, el detector recorre las parejas ausentes en orden $(i,j)$ y les asigna el valor conocido cero. Este es exactamente el sufijo que conservaría el detector directo, incluso cuando el tope corta un empate.
 
-Por otro lado, $f(0) = 0! = 1$. Entonces $P_f(0) == f(0)$.
+## Equivalencia paralela
 
-**Caso de inducción:** $n = k + 1$, $k \geq 0$. Hay que demostrar:
-$P_f(k) == f(k) \rightarrow P_f(k + 1) == f(k + 1)$
+En `huellasPar`, cada mitad conserva su orden local. Concatenar izquierda y derecha reconstruye el orden del corpus. Para `similitudesPar` usamos inducción fuerte sobre el número $m$ de parejas. El caso base invoca la función secuencial. Al dividir, ambas ramas son menores que $m$ y la hipótesis garantiza sus resultados locales. Como `map` distribuye sobre concatenación, unir ambos resultados en el orden original equivale a medir el vector completo.
 
-```math
-P_f(k+1) \rightarrow \text{if } (k+1 == 0)\ 1 \text{ else } (k+1) \ast P_f(k) \rightarrow (k+1) \ast P_f(k)
-```
+`fusionar` realiza, clave por clave, $I(g)=I_L(g)\cup I_R(g)$. En `indiceInvertidoPar` la posición local $j$ de la mitad derecha pasa a $j+\lfloor n/2\rfloor$. Esta suma debe hacerse **antes** de fusionar: si cada mitad tiene un documento que contiene $g$, con $n=2$ sus posiciones globales son 0 y 1. La unión sin desplazamiento escondería la segunda aparición. Una vez corregidas las posiciones, el argumento de unión del índice secuencial demuestra la igualdad. Por composición, `detectarDirectoPar` y `detectarConIndicePar` conservan el resultado de sus respectivas versiones para cualquier corte positivo.
 
-Usando la hipótesis de inducción (HI):
+## Evidencia ejecutable
 
-```math
-\rightarrow (k+1) \ast k! = (k+1)!
-```
+[SimilitudTest.scala](../app/src/test/scala/proyecto/SimilitudTest.scala) y [SimilitudParTest.scala](../app/src/test/scala/proyecto/SimilitudParTest.scala) registran cinco casos por cada una de las 18 funciones. Cada escenario especifica palabras, ventanas, conjuntos, índice, pares, mediciones y ranking esperados. Las pruebas paralelas también comparan contra estos valores explícitos. Los cinco escenarios aportan $18 \times 5 = 90$ pruebas. A ellas se suman 40 casos específicos de las funciones secuenciales, siete casos de borde e integración y las 17 pruebas de contrato. En total, Gradle ejecuta 115 pruebas en la clase secuencial y 39 en la paralela. La medición de ScalaMeter se activa por separado.
 
-Por lo tanto, $P_f(k + 1) == f(k + 1)$.
+| Escenario propio | Valor que permite detectar un error |
+|---|---|
+| «SOL,sol;SOL» y «Sol-sol MAR» | La ventana duplicada cuenta una vez. El primer par vale $1/2$. El umbral cero admite los pares disjuntos. |
+| «Árbol 7», «7_ÁRBOL», «7», «luz» | Con $k=1$, el primer par vale 1. Los dos siguientes empatan en $1/2$. Con tope 2 entra $(0,2)$. |
+| Documento vacío, uno corto y dos bigramas invertidos | Para $k=2$ todas las parejas valen cero. El ranking conserva las cuatro primeras en orden lexicográfico. |
+| Tres copias de «río azul» en cinco posiciones | Con umbral 1 y tope 2 entran $(0,2)$ y $(0,3)$. El fragmento compartido cruza la división del corpus. |
+| «a b c d», «a b c x», «b c d», «x y z» | Los dos primeros comparten dos de cuatro bigramas distintos. El tercero comparte dos de tres con el primero y queda por encima. |
 
-Concluimos por inducción que $\forall n \in \mathbb{N} : P_f(n) == n!$
+Los escenarios pasan las mediciones en orden inverso al ranking y las parejas en orden inverso a las funciones de similitud. Así se distinguen dos contratos que es fácil confundir: el ranking impone un orden y la medición conserva el que recibe. En la prueba de copia completa, los dos textos tienen diez palabras y $k=3$. Sus huellas son idénticas y no vacías, de modo que el puntaje es 1.
 
-### Ejemplo: el máximo de una lista
+**Copias parciales.** La prueba con `corpusConCopias` conserva tres de cuatro palabras y añade un documento de vocabulario disjunto. La pareja original–copia comparte al menos el primer bigrama y ocupa el primer puesto para cualquier sufijo generado. La prueba calcula el puntaje esperado enumerando directamente los tres bigramas de cada documento y verifica el ranking completo de los cuatro detectores.
 
-Sea $f : \text{List}[\mathbb{N}] \to \mathbb{N}$ la función que calcula el
-máximo de una lista de enteros positivos, no vacía. Y sea $P_f$ el siguiente
-programa en Scala:
-
-```scala
-def maxLin(l: List[Int]): Int = {
-  if (l.tail.isEmpty) l.head
-  else math.max(maxLin(l.tail), l.head)
-}
-```
-
-Demostraremos que:
-
-```math
-\forall n \in \mathbb{N} \setminus \{0\} : P_f(\text{List}(a_1, a_2, \ldots, a_n)) == f(\text{List}(a_1, a_2, \ldots, a_n))
-```
-
-**Caso base:** $n = 1$
-
-```math
-P_f(\text{List}(a_1)) \rightarrow \text{if } \text{List}(a_1).\text{tail.isEmpty then } \text{List}(a_1).\text{head else } \ldots \rightarrow \text{List}(a_1).\text{head} \rightarrow a_1
-```
-
-Por otro lado, $f(\text{List}(a_1)) = a_1$. Entonces
-$P_f(\text{List}(a_1)) == f(\text{List}(a_1))$.
-
-**Caso de inducción:** $n = k + 1$, $k \geq 1$. Se debe demostrar:
-
-```math
-P_f(\text{List}(b_1, b_2, \ldots, b_k)) == f(\text{List}(b_1, b_2, \ldots, b_k)) \rightarrow P_f(\text{List}(a_1, a_2, \ldots, a_{k+1})) == f(\text{List}(a_1, a_2, \ldots, a_{k+1}))
-```
-
-Empecemos por calcular qué devuelve $P_f$ usando el modelo de sustitución:
-
-```math
-P_f(L) \rightarrow \text{if } L.\text{tail.isEmpty then } L.\text{head else math.max}(P_f(L.\text{tail}), L.\text{head})
-```
-
-```math
-\rightarrow \text{math.max}(P_f(\text{List}(a_2, \ldots, a_{k+1})), a_1)
-```
-
-Sea $b = P_f(\text{List}(a_2, \ldots, a_{k+1}))$; por la hipótesis de
-inducción, $b = f(\text{List}(a_2, \ldots, a_{k+1}))$. Hay dos posibilidades:
-
-- Si $\text{math.max}(b, a_1) = b$, entonces $b \geq a_1$ y
- $b == f(\text{List}(a_1, a_2, \ldots, a_{k+1}))$.
-- Si $\text{math.max}(b, a_1) = a_1$, entonces $a_1 \geq b$ y
- $a_1 == f(\text{List}(a_1, a_2, \ldots, a_{k+1}))$.
-
-Por lo tanto, $P_f(L) == f(L)$.
-
-Concluimos por inducción que:
-
-```math
-\forall n \in \mathbb{N} \setminus \{0\} : P_f(\text{List}(a_1, a_2, \ldots, a_n)) == f(\text{List}(a_1, a_2, \ldots, a_n))
-```
-
-## 2. Argumentar la corrección de programas iterativos
-
-Para argumentar la corrección de programas iterativos, se debe formalizar cómo
-es la iteración. Esto implica definir:
-
-- Cómo se representa un estado de la iteración, $s$.
-- Cuál es el estado inicial, $s_0$.
-- Cuál es el estado final (o cómo se reconoce que un estado es final): $s_f$.
-- Qué condición (o predicado) cumple todo estado: $\text{Inv}(s)$ (invariante
-  de la iteración).
-- El mecanismo para pasar de un estado al siguiente: $\text{transformar}(s)$.
-  Si $s_i$ es el estado $i$, entonces $\text{transformar}(s_i) = s_{i+1}$.
-
-Un programa iterativo tiene la siguiente forma:
-
-```scala
-def Pf(a: A): B = { // Pf recibe a de tipo A, y devuelve f(a) de tipo B
-  def Pf_iter(s: Estado): B =
-    if (esFinal(s)) respuesta(s) else Pf_iter(transformar(s))
-  Pf_iter(s0)
-}
-```
-
-Demostración de corrección:
-
-- $\text{Inv}(s_0)$: el estado inicial cumple la condición invariante.
-- Si $(s_i \neq s_f \land \text{Inv}(s_i)) \rightarrow \text{Inv}(\text{transformar}(s_i))$:
-  el nuevo estado cumple la condición invariante si el estado anterior la
-  cumplía.
-- De lo anterior se concluye $\text{Inv}(s_f)$, es decir, el estado final
-  cumple la condición invariante. Luego,
-  $\text{Inv}(s_f) \rightarrow \text{respuesta}(s_f) == f(a)$.
-- Finalmente, demostrar que siempre se llega al estado final $s_f$. Esto
-  implica que
-  $P_f(a) == \text{iter}(s_0) == \text{respuesta}(s_f) == f(a)$.
-
-### Ejemplo: factorial iterativo
-
-Considere el siguiente programa iterativo en Scala para calcular la función
-factorial:
-
-```scala
-def Pf(n: Int): Int = { // Pf recibe n de tipo Int, y devuelve n! de tipo Int
-  def Pf_iter(i: Int, n: Int, ac: Int): Int =
-    if (i > n) ac else Pf_iter(i + 1, n, i * ac)
-  Pf_iter(1, n, 1)
-}
-```
-
-Este programa implementa el siguiente proceso iterativo:
-
-- Un estado $s = (i, n, ac)$.
-- El estado inicial es $s_0 = (1, n, 1)$.
-- $(i, n, ac)$ es final si $i > n$, o lo que es lo mismo, si $i = n + 1$.
-- La invariante de ciclo es
-  $\text{Inv}(i, n, ac) \equiv i \leq n + 1 \land ac = (i-1)!$.
-  La invariante de ciclo es una relación que SIEMPRE se cumple en el ciclo.
-- $\text{transformar}((i, n, ac)) = (i+1, n, i \ast ac)$.
-
-Ahora, demostramos los puntos mencionados:
-
-**1.** $\text{Inv}(s_0)$: el estado inicial cumple la condición invariante.
-
-```math
-s_0 = (1, n, 1) \implies 1 \leq n + 1 \land 1 = 0!
-```
-
-**2.** La invariante se mantiene con la transformación de estados,
-$(s_i \neq s_f \land \text{Inv}(s_i)) \rightarrow \text{Inv}(\text{transformar}(s_i))$:
-
-1. Primer cambio, $i = i + 1$, lo que implica $ac = ((i+1) - 1)! = i!$.
-2. Segundo cambio, $ac = i \ast ac$, entonces $ac = (i - 1)! \ast i = i!$.
-3. Como se puede ver en ambos cambios indicados en la transformación, la
-   invariante se mantiene.
-
-**3.** $\text{Inv}(s_f) \rightarrow \text{respuesta}(s_f) == f(a)$
-
-```math
-(n + 1 \leq n + 1) \land ac = ((n+1)-1)! \rightarrow ac == n!
-```
-
-**4.** En cada paso, la componente $i$ del estado incrementa, acercándose a $n+1$.
-Después de $n$ iteraciones, se alcanza $n+1$.
-
-Esto implica que $P_f(n) == \text{iter}(1, n, 1) == n!$
-
-### Ejemplo: el máximo de una lista
-
-Se desea calcular el máximo de una lista de enteros positivos, no vacía. Sea
-$f : \text{List}[\mathbb{N}] \to \mathbb{N}$ la función que calcula ese valor.
-Y sea $P_f$ el siguiente programa en Scala:
-
-```scala
-def maxIt(l: List[Int]): Int = {
-  def maxAux(max: Int, l: List[Int]): Int = {
-    if (l.isEmpty) max
-    else maxAux(math.max(max, l.head), l.tail)
-  }
-  maxAux(l.head, l.tail)
-}
-```
-
-Este programa implementa el siguiente proceso iterativo:
-
-- Un estado $s = (max, l)$ donde $l = \text{List}(a_i, a_{i+1}, \ldots, a_k)$
-  es una cola de $L$.
-- El estado inicial es
-  $s_0 = (L.\text{head}, L.\text{tail}) = (a_1, \text{List}(a_2, \ldots, a_k))$.
-- $s = (max, l)$ es final si $l$ es vacía.
-- $\text{Inv}(max, l) \equiv l = \text{List}(a_i, a_{i+1}, \ldots, a_k) \land max = f(\text{List}(a_1, a_2, \ldots, a_{i-1}))$.
-- $\text{transformar}((max, l)) = (nmax, l.\text{tail})$ donde $nmax = max$ si
-  $max \geq l.\text{head}$, y $nmax = l.\text{head}$ si no.
-
-Demostración de los puntos:
-
-**1.** $\text{Inv}(s_0)$: el estado inicial cumple la condición invariante.
-
-```math
-s_0 = (a_1, \text{List}(a_2, \ldots, a_k)) \implies a_1 = f(\text{List}(a_1))
-```
-
-**2.** $(s_i \neq s_f \land \text{Inv}(s_i)) \rightarrow \text{Inv}(\text{transformar}(s_i))$
-
-```math
-\neg\, l.\text{isEmpty} \land l = \text{List}(a_i, a_{i+1}, \ldots, a_k) \land max = f(\text{List}(a_1, a_2, \ldots, a_{i-1}))
-```
-
-```math
-\rightarrow l.\text{tail} = \text{List}(a_{i+1}, \ldots, a_k) \land nmax = f(\text{List}(a_1, \ldots, a_i))
-```
-
-**3.** $\text{Inv}(s_f) \rightarrow \text{respuesta}(s_f) == f(a)$
-
-```math
-\text{Inv}((max, \text{List}())) \rightarrow max = f(\text{List}(a_1, \ldots, a_k))
-```
-
-**4.** En cada paso, la lista $l$ se reduce, acercándose a ser vacía. Después de
-$k$ iteraciones, $l = \text{List}()$.
-
-Esto implica que $P_f(L) == \text{maxAux}(L.\text{head}, L.\text{tail}) == f(L)$
+La fracción copiada y la similitud miden cosas distintas. Con $k=2$, el original «a b c d» y su copia «a b c p0» conservan tres de cuatro palabras, pero comparten dos de los cuatro bigramas de la unión. El rival «x b c y» solo comparte «b c» con cada uno. Con el corpus ordenado como original, rival y copia, el resultado esperado es $\langle(0,2,1/2),(0,1,1/5),(1,2,1/5)\rangle$. El ejemplo comprueba tanto el primer puesto de la copia como el desempate de las otras dos parejas. En un corpus arbitrario otro documento podría ser idéntico al original. Por eso controlamos los competidores para conocer la respuesta de antemano.

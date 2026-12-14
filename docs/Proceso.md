@@ -1,131 +1,75 @@
-# Algoritmo Factorial con Recursión de Cola
+# Informe de procesos
 
-## Definición del Algoritmo
+## De palabras a parejas
 
-```Scala
-def factorial(n: Int): BigInt = {
-  @annotation.tailrec
-  def loop(x: Int, acumulador: BigInt): BigInt = {
-    if (x <= 1) acumulador
-    else loop(x - 1, acumulador * x)
-  }
-  loop(n, 1)
-}
+Tomemos «sur sur sur mar» con $k=2$. Al mover una palabra el inicio de la ventana aparecen, en orden, $(sur,sur)$, $(sur,sur)$ y $(sur,mar)$. Conservamos las tres ventanas en `fragmentos` porque representan tres posiciones distintas. En `huella` pasamos a un conjunto y quedan dos elementos. Esta distinción explica por qué repetir un párrafo puede aumentar la longitud del texto sin aumentar su similitud en la misma proporción.
+
+```mermaid
+flowchart LR
+    C[Corpus normalizado] --> H[Huellas en orden]
+    H --> P[Todas las parejas]
+    H --> I[Índice por fragmento]
+    I --> Q[Elegir parejas candidatas]
+    P --> M[Medir Jaccard]
+    Q --> M
+    M --> R[Filtrar, desempatar y truncar]
 ```
 
-* La función `factorial` calcula el factorial de un número `n` utilizando **recursión de cola**.
-* La función interna `loop` es la que hace la recursión:
+## La pila de fragmentos
 
-  * Recibe dos parámetros:
+`avanzar(inicio, acumulados)` conserva las ventanas completas cuyo inicio ya visitó. En este ejemplo llamamos $a=(sur,sur)$ y $b=(sur,mar)$. El último inicio válido es $4-2=2$.
 
-    * `x`: el valor actual decreciente hasta llegar a 1.
-    * `acumulador`: donde se guarda el resultado parcial en cada paso.
-* El decorador `@annotation.tailrec` obliga a que la función sea optimizada como recursión de cola, es decir, **no se acumulan llamados en la pila**.
+| Paso | Marco activo de `avanzar` | Operación |
+|---|---|---|
+| 0 | $(0,\langle\rangle)$ | Lee las palabras en las posiciones 0 y 1. |
+| 1 | $(1,\langle a\rangle)$ | Lee las posiciones 1 y 2. Aparece $a$ por segunda vez. |
+| 2 | $(2,\langle a,a\rangle)$ | Lee las posiciones 2 y 3. |
+| 3 | $(3,\langle a,a,b\rangle)$ | El inicio excede 2. Entrega el acumulador. |
 
-## Explicación paso a paso
-
-### Caso base
-
-```Scala
-if (x <= 1) acumulador
+```mermaid
+stateDiagram-v2
+    [*] --> inicio0
+    inicio0 --> inicio1: añadir sur-sur
+    inicio1 --> inicio2: añadir sur-sur
+    inicio2 --> inicio3: añadir sur-mar
+    inicio3 --> [*]: entregar tres ventanas
 ```
 
-Cuando `x` llega a `1`, la función retorna directamente el valor acumulado, evitando más llamadas.
+El marco exterior de `fragmentos` espera el resultado. En cada transición, sumar la ventana al vector ocurre **antes** de llamar de nuevo a `avanzar`. Por eso el compilador puede reutilizar el marco del auxiliar. La anotación `@tailrec` comprueba esa propiedad. El vector crece con la salida y la pila del auxiliar ocupa espacio constante.
 
-### Caso recursivo
+## La pila de similitudesPar
 
-```Scala
-loop(x - 1, acumulador * x)
-```
+Con cuatro parejas $A,B,C,D$ y corte 3, la llamada raíz abre dos ramas de dos parejas. La derecha se entrega a `task` y el hilo de la izquierda sigue trabajando. Cada hoja usa `similitudes` porque $2<3$. Escribimos $m_A$ para la medición de $A$. Una ejecución posible es la siguiente.
 
-En cada llamada:
-
-* Se reduce el valor de `x` en 1.
-* Se multiplica el acumulador por `x` y se pasa a la siguiente iteración.
-* Como es recursión de cola, la llamada recursiva es la **última instrucción** en ejecutarse, lo que permite a Scala optimizar la pila.
-
----
-
-## Llamados de pila en recursión de cola
-
-Ejemplo:
-
-```Scala
-factorial(5)
-```
-
-### Paso 1: Llamada inicial
-
-```Scala
-loop(5, 1)
-```
-
-### Paso 2: Primera iteración
-
-```Scala
-loop(4, 5)   // acumulador = 1 * 5
-```
-
-### Paso 3: Segunda iteración
-
-```Scala
-loop(3, 20)  // acumulador = 5 * 4
-```
-
-### Paso 4: Tercera iteración
-
-```Scala
-loop(2, 60)  // acumulador = 20 * 3
-```
-
-### Paso 5: Cuarta iteración
-
-```Scala
-loop(1, 120) // acumulador = 60 * 2
-```
-
-### Paso 6: Caso base
-
-```Scala
-return 120
-```
-
----
-
-## Diferencia con recursión normal
-
-* En **recursión normal** cada llamada queda en la pila esperando a que termine la siguiente, lo que puede causar desbordamiento si `n` es muy grande.
-* En **recursión de cola**, el compilador transforma el proceso en un **bucle optimizado**, por lo que no se guarda cada llamada en la pila y el algoritmo puede ejecutarse para valores muy grandes sin problema.
-
----
-
-## Ejemplo de uso
-
-```Scala
-val resultado = factorial(5)
-println(resultado)  // 120
-```
-
-El resultado de `factorial(5)` es `120`.
-
-
-## Diagrama de llamados de pila con recursión de cola
+| Paso | Hilo de la raíz | Tarea derecha |
+|---|---|---|
+| 1 | Activo $[ABCD]$. Divide el vector. | Aún sin tarea. |
+| 2 | Pila $[ABCD,AB]$. Calcula $m_A,m_B$. | Pila $[CD]$. Calcula $m_C,m_D$. |
+| 3 | Activo $[ABCD]$. Conserva $\langle m_A,m_B\rangle$. | Termina y deja $\langle m_C,m_D\rangle$ disponible. |
+| 4 | `join` recupera el segundo resultado. La raíz concatena y sale. | Tarea finalizada. |
 
 ```mermaid
 sequenceDiagram
-    participant Main as factorial(5)
-    participant L1 as loop(5, 1)
-    participant L2 as loop(4, 5)
-    participant L3 as loop(3, 20)
-    participant L4 as loop(2, 60)
-    participant L5 as loop(1, 120)
-
-    Main->>L1: llamada inicial
-    L1->>L2: tail call con (4, 5)
-    L2->>L3: tail call con (3, 20)
-    L3->>L4: tail call con (2, 60)
-    L4->>L5: tail call con (1, 120)
-    L5-->>Main: return 120
+    participant R as Raíz ABCD
+    participant I as Rama AB
+    participant D as Tarea CD
+    R->>D: programar CD
+    R->>I: resolver AB
+    I-->>R: mediciones A y B
+    D-->>R: mediciones C y D disponibles en join
+    Note over R: concatenar AB seguido de CD
 ```
 
+Si la rama derecha acaba primero, la concatenación sigue teniendo la misma orientación. Con más parejas cada rama repite el proceso. Un vector vacío o unitario llega directamente al caso base, incluso con corte 1. A diferencia de `avanzar`, aquí cada nodo interno conserva una operación pendiente, la concatenación. Una rama equilibrada ocupa $O(\log m)$ niveles para $m$ parejas.
 
+## Operaciones de alto orden
+
+`map` encaja en `huellas` y `similitudes` porque cada elemento de entrada produce exactamente una salida en la misma posición. En `indiceInvertido` hay que combinar información de distintos documentos. El `foldLeft` exterior lleva el mapa acumulado y el interior agrega la posición actual a cada fragmento. Si «sur mar» aparece primero en el documento 0 y después en el 2, su entrada pasa de $\{0\}$ a $\{0,2\}$. Los mapas y conjuntos de cada paso son inmutables.
+
+Estas son las traducciones de las comprensiones empleadas:
+
+- En `parejas`, `(0 until n).flatMap(i => (i + 1 until n).map(j => (i, j))).toVector` recorre solamente la mitad superior de la matriz de comparaciones. Para $n=3$ produce $(0,1),(0,2),(1,2)$.
+- En el complemento del ranking con umbral cero, el iterador exterior también usa `flatMap`. El interior aplica `withFilter` para descartar las parejas ya medidas y `map` para formar $(i,j,0)$. Su evaluación es perezosa y `take` se detiene al llenar los puestos libres.
+- En el experimento, el barrido de vocabulario y longitud de ventana equivale a `vocabularios.flatMap(v => longitudes.map(k => medirRegimen(v,k)))`, donde `medirRegimen` representa el cuerpo de la comprensión. Cada combinación aporta una fila.
+
+Antes de repartir una etapa hay que tener sus entradas. Por ejemplo, aunque dos documentos puedan resumirse al mismo tiempo, construir sus entradas del índice requiere que las huellas existan. Esa dependencia reaparece en los tiempos del informe de paralelización.
