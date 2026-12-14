@@ -14,10 +14,14 @@ import Similitud._
  * firmas no se modifican, y cada versión paralela tiene que dar exactamente lo
  * mismo que su versión secuencial.
  */
-object SimilitudPar {
+object  SimilitudPar {
 
   /** Resume las dos mitades del corpus en paralelo. */
-  def huellasPar(c: Corpus, k: Int): Vector[Huella] = ???
+  def huellasPar(c: Corpus, k: Int): Vector[Huella] = {
+    val (izquierda, derecha) = c.splitAt(c.size / 2)
+    val (a, b) = parallel(huellas(izquierda, k), huellas(derecha, k))
+    a ++ b
+  }
 
   /**
    * Dividir y vencer sobre el vector de parejas: por debajo de `corte` se
@@ -41,8 +45,13 @@ object SimilitudPar {
    * resultante es la unión de los dos conjuntos de documentos.
    */
   def fusionar(i1: Indice, i2: Indice): Indice = i2.foldLeft(i1) { case (indice, (g, posiciones)) =>
+<<<<<<< HEAD
     indice.updated(g, indice.getOrElse(g, Set.empty[Int]) ++ posiciones)
   }
+=======
+      indice.updated(g, indice.getOrElse(g, Set.empty[Int]) ++ posiciones)
+    }
+>>>>>>> 71582ff (Actualiza SimilitudPar)
 
   /**
    * Construye el índice de cada mitad en paralelo y los fusiona.
@@ -70,5 +79,20 @@ object SimilitudPar {
 
   /** La solución con índice, con las tres etapas en paralelo. */
   def detectarConIndicePar(c: Corpus, k: Int, umbral: Double, p: Int,
-                           corte: Int): Vector[Medicion] = ???
+                           corte: Int): Vector[Medicion] = {
+    val hs = huellasPar(c, k)
+    val ps = parejasCandidatas(indiceInvertidoPar(hs))
+    val mediciones = similitudesPar(hs, ps, corte)
+    val primeras = ranking(mediciones, umbral, p)
+    if (umbral > 0 || primeras.size >= p) primeras
+    else {
+      // Las ausentes tienen valor conocido cero y solo hacen falta los puestos libres.
+      val medidas = ps.toSet
+      val ceros = for {
+        i <- (0 until c.size).iterator
+        j <- (i + 1 until c.size).iterator if !medidas.contains((i, j))
+      } yield (i, j, 0.0)
+      primeras ++ ceros.take(p - primeras.size)
+    }
+  }
 }
