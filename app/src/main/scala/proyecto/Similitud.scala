@@ -95,44 +95,77 @@ object Similitud {
   def huella(d: Documento, k: Int): Huella = fragmentos(palabrasDoc(d), k).toSet
 
   /** Una huella por documento del corpus, en el mismo orden. */
-  def huellas(c: Corpus, k: Int): Vector[Huella] = c.map(d => huella(d, k))
+ def huellas(c: Corpus, k: Int): Vector[Huella] = c.map(d => huella(d, k))
 
   /**
    * Índice de Jaccard de dos huellas, el tamaño de la intersección sobre el de
    * la unión. Dos huellas vacías dan cero y no dividen por cero.
    */
-  def jaccard(h1: Huella, h2: Huella): Double = ???
-
+   def jaccard(h1: Huella, h2: Huella): Double = {
+    val (menor, mayor) = if (h1.size <= h2.size) (h1, h2) else (h2, h1)
+    val comunes = menor.count(mayor.contains)
+    // Cada fragmento común se contó dos veces al sumar ambos tamaños.
+    val union = h1.size.toLong + h2.size - comunes
+    if (union == 0) 0.0 else comunes.toDouble / union
+  }
   /** Las n (n - 1) / 2 parejas (i, j) con i < j, en orden. */
-  def parejas(n: Int): Vector[Pareja] = ???
+  def parejas(n: Int): Vector[Pareja] = (for {
+      i <- 0 until n
+      j <- i + 1 until n
+    } yield (i, j)).toVector
+
 
   /** La similitud de cada pareja que se le pase, en el mismo orden. */
-  def similitudes(hs: Vector[Huella], ps: Vector[Pareja]): Vector[Medicion] = ???
+  def similitudes(hs: Vector[Huella], ps: Vector[Pareja]): Vector[Medicion] = ps.map { case (i, j) => (i, j, jaccard(hs(i), hs(j))) }
 
   /**
    * El mapa de cada fragmento al conjunto de documentos donde aparece, con los
    * documentos identificados por su posición en el vector de huellas.
    */
-  def indiceInvertido(hs: Vector[Huella]): Indice = ???
+    def indiceInvertido(hs: Vector[Huella]): Indice = hs.indices.foldLeft(Map.empty[Fragmento, Set[Int]]) { (indice, i) =>
+      hs(i).foldLeft(indice) { (parcial, g) =>
+        parcial.updated(g, parcial.getOrElse(g, Set.empty[Int]) + i)
+      }
+    }
 
   /**
    * Las parejas que comparten al menos un fragmento, sin repetir y ordenadas.
    * Una misma pareja puede salir de varias entradas del índice.
    */
-  def parejasCandidatas(idx: Indice): Vector[Pareja] = ???
+  def parejasCandidatas(idx: Indice): Vector[Pareja] = {
+    def combinaciones(docs: Set[Int]): Vector[Pareja] = {
+      val ord = docs.toVector.sorted
+      for {
+        a <- ord.indices.toVector
+        b <- ((a + 1) until ord.length).toVector
+      } yield (ord(a), ord(b))
+    }
+    idx.values.flatMap(combinaciones).toVector.distinct.sorted
+  }
 
   /**
    * Las mediciones que alcanzan el umbral, de mayor a menor similitud y
    * truncadas a p. Los empates se rompen por posición, de modo que el
    * resultado no dependa del orden en que llegaron las mediciones.
    */
-  def ranking(ss: Vector[Medicion], umbral: Double, p: Int): Vector[Medicion] = ???
+  def ranking(ss: Vector[Medicion], umbral: Double, p: Int): Vector[Medicion] =
+    ss.filter(_._3 >= umbral)
+      .sortBy(m => (-m._3, m._1, m._2))
+      .take(p)
 
   /** Solución directa: compara las n (n - 1) / 2 parejas. */
   def detectarDirecto(c: Corpus, k: Int, umbral: Double,
-                      p: Int): Vector[Medicion] = ???
+                      p: Int): Vector[Medicion] = {
+    val hs = huellas(c, k)
+    ranking(similitudes(hs, parejas(c.length)), umbral, p)
+  }
 
   /** Solución con índice: compara solo las parejas candidatas. */
   def detectarConIndice(c: Corpus, k: Int, umbral: Double,
-                        p: Int): Vector[Medicion] = ???
+                        p: Int): Vector[Medicion] = {
+    val hs = huellas(c, k)
+    val idx = indiceInvertido(hs)
+    val candidatas = parejasCandidatas(idx)
+    ranking(similitudes(hs, candidatas), umbral, p)
+  }
 }

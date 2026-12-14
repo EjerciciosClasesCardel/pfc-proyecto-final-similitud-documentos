@@ -51,11 +51,22 @@ object SimilitudPar {
    * empieza en cero, así que sus documentos quedan desplazados respecto del
    * corpus completo, y nada en los tipos lo advierte.
    */
-  def indiceInvertidoPar(hs: Vector[Huella]): Indice = ???
+  def indiceInvertidoPar(hs: Vector[Huella]): Indice = {
+    val mitad = hs.size / 2
+    val (izquierda, derecha) = hs.splitAt(mitad)
+    val (a, b) = parallel(indiceInvertido(izquierda), {
+      // La posición local cero a la derecha corresponde a mitad en el corpus.
+      indiceInvertido(derecha).map { case (g, docs) => g -> docs.map(_ + mitad) }
+    })
+    fusionar(a, b)
+  }
 
   /** La solución directa, con las huellas y las comparaciones en paralelo. */
   def detectarDirectoPar(c: Corpus, k: Int, umbral: Double, p: Int,
-                         corte: Int): Vector[Medicion] = ???
+                         corte: Int): Vector[Medicion] = {
+    val hs = huellasPar(c, k)
+    ranking(similitudesPar(hs, parejas(c.size), corte), umbral, p)
+  }
 
   /** La solución con índice, con las tres etapas en paralelo. */
   def detectarConIndicePar(c: Corpus, k: Int, umbral: Double, p: Int,

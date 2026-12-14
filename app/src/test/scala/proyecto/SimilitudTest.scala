@@ -114,6 +114,27 @@ class SimilitudTest extends AnyFunSuite {
     test(s"huella - ${e.nombre}") {
       assert(c.map(huella(_, e.k)) == e.hs)
     }
+    test("huellas: hay una huella por documento") {
+    assert(huellas(c1, 3).length == 3)
+    }
+    test("jaccard: ejemplo 2, las dos parejas dan 0.75 y 0.5") {
+    assert(math.abs(jaccard(huella(e0, 3), huella(e1, 3)) - 0.75) < eps)
+    assert(math.abs(jaccard(huella(e2, 3), huella(e3, 3)) - 0.5) < eps)
+    }
+    test("parejas: hay n (n - 1) / 2") {
+    assert(parejas(5).length == 10)
+    }
+    test("similitudes: el ejemplo 1 da 1/3, 0 y 0") {
+    val hs = huellas(c1, 3)
+    val ms = similitudes(hs, parejas(3)).map(_._3)
+    assert(math.abs(ms(0) - 2.0 / 6.0) < eps && ms(1) == 0.0 && ms(2) == 0.0)
+    }
+    test("indiceInvertido: el fragmento inicial de d0 está en d0 y en d1") {
+    val idx = indiceInvertido(huellas(c1, 3))
+    assert(idx(Vector("el", "gato", "duerme")) == Set(0, 1))
+    }
+
+
     
   }
 }
