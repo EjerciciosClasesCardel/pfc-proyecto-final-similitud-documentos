@@ -1,279 +1,298 @@
-# Ejemplo de informe de corrección
+## Punto 2.5: `huella( )` y `huellas( )`
 
-Fundamentos de Programación Funcional y Concurrente.
-Documento realizado por el docente Juan Francisco Díaz.
+### Corrección de `huella( )`
 
-## 1. Argumentar la corrección de programas recursivos
+La función `huella` obtiene los fragmentos de un documento y los convierte en un conjunto. De esta manera, cada fragmento aparece una sola vez en la huella.
 
-Sea $f : A \to B$ una función, y $A$ un conjunto definido recursivamente
-(recordar la definición de Matemáticas Discretas I), como por ejemplo los
-naturales o las listas.
+### Especificación:
 
-Sea $P_f$ un programa recursivo (lineal o en árbol) desarrollado en Scala (o en
-cualquier lenguaje de programación) hecho para calcular $f$:
+Sea un documento `d` con vector de palabras `words` y sea `k` el tamaño de los fragmentos.
 
-```scala
-def Pf(a: A): B = { // Pf recibe a de tipo A, y devuelve f(a) de tipo B
-  ...
-}
-```
+La huella debe contener exactamente los fragmentos generados a partir de las palabras del documento:
 
-¿Cómo argumentar que $P_f(a)$ siempre devuelve $f(a)$ como respuesta? Es decir,
-¿cómo argumentar que $P_f$ es correcto con respecto a su especificación?
+$$
+huella(d,k)=fragmentos(words,k).toSet
+$$
 
-La respuesta es sencilla: demostrando el siguiente teorema.
+### Demostración.
 
-```math
-\forall a \in A : P_f(a) == f(a)
-```
+La función realiza una coincidencia de patrones sobre el documento para obtener su identificador y su vector de palabras.
 
-Cuando uno tiene que demostrar que algo se cumple para todos los elementos de
-un conjunto definido recursivamente, es natural usar inducción estructural. En
-términos prácticos, esto significa demostrar que:
+Después llama a `fragmentos(words,k)`, que genera los fragmentos correspondientes. Finalmente, aplica `toSet`, que convierte el resultado en un conjunto y elimina los elementos repetidos.
 
-- Para cada valor básico $a$ de $A$, se tiene que $P_f(a) == f(a)$.
-- Para cada valor $a \in A$ construido recursivamente a partir de otro(s)
-  valor(es) $a' \in A$, se tiene que
-  $P_f(a') == f(a') \rightarrow P_f(a) == f(a)$. (Esta es la hipótesis de
-  inducción).
+Por tanto, si `fragmentos` genera correctamente los fragmentos según su especificación, la función devuelve la huella esperada del documento.
 
-### Ejemplo: factorial recursivo
+La corrección de esta función depende de la implementación de `fragmentos`.
 
-Sea $f : \mathbb{N} \to \mathbb{N}$ la función que calcula el factorial de un
-número natural, es decir, $f(n) = n!$. Y sea $P_f$ el siguiente programa en
-Scala:
+### Corrección de `huellas( )`
 
-```scala
-def Pf(n: Int): Int = { // Pf recibe n de tipo Int, y devuelve n! de tipo Int
-  if (n == 0) 1 else n * Pf(n - 1)
-}
-```
+La función genera un vector de huellas a partir de un corpus de documentos, manteniendo el orden original.
 
-Vamos a demostrar que $\forall n \in \mathbb{N} : P_f(n) == n!$
+### Especificación:
 
-**Caso base:** $n = 0$
+Sea un corpus:
 
-```math
-P_f(0) \rightarrow \text{if } (0 == 0)\ 1 \text{ else } 0 \ast P_f(-1) \rightarrow 1
-```
+$$
+C=\langle d_0,d_1,\ldots,d_{n-1}\rangle
+$$
 
-Por otro lado, $f(0) = 0! = 1$. Entonces $P_f(0) == f(0)$.
+La función debe devolver:
 
-**Caso de inducción:** $n = k + 1$, $k \geq 0$. Hay que demostrar:
-$P_f(k) == f(k) \rightarrow P_f(k + 1) == f(k + 1)$
+$$
+H(C,k)=\langle huella(d_0,k),\ldots,huella(d_{n-1},k)\rangle
+$$
 
-```math
-P_f(k+1) \rightarrow \text{if } (k+1 == 0)\ 1 \text{ else } (k+1) \ast P_f(k) \rightarrow (k+1) \ast P_f(k)
-```
+### Demostración.
 
-Usando la hipótesis de inducción (HI):
+La función recorre todos los documentos del corpus mediante una comprensión `for`.
 
-```math
-\rightarrow (k+1) \ast k! = (k+1)!
-```
+En cada iteración ejecuta `huella(doc,k)` y utiliza `yield` para agregar el resultado al vector.
 
-Por lo tanto, $P_f(k + 1) == f(k + 1)$.
+* Cada documento se procesa exactamente una vez.
+* No se omite ningún documento.
+* El orden de los resultados es el mismo que el orden del corpus.
 
-Concluimos por inducción que $\forall n \in \mathbb{N} : P_f(n) == n!$
+Por lo tanto, si `huella` calcula correctamente la huella de cada documento, `huellas` devuelve el vector definido en la especificación.
 
-### Ejemplo: el máximo de una lista
+## Punto 2.6: `jaccard( )`
 
-Sea $f : \text{List}[\mathbb{N}] \to \mathbb{N}$ la función que calcula el
-máximo de una lista de enteros positivos, no vacía. Y sea $P_f$ el siguiente
-programa en Scala:
+La función calcula el índice de Jaccard de dos huellas mediante el tamaño de su intersección dividido entre el tamaño de su unión.
 
-```scala
-def maxLin(l: List[Int]): Int = {
-  if (l.tail.isEmpty) l.head
-  else math.max(maxLin(l.tail), l.head)
-}
-```
+### Especificación:
 
-Demostraremos que:
+Sean dos huellas `A` y `B`:
 
-```math
-\forall n \in \mathbb{N} \setminus \{0\} : P_f(\text{List}(a_1, a_2, \ldots, a_n)) == f(\text{List}(a_1, a_2, \ldots, a_n))
-```
+$$
+J(A,B)=
+\begin{cases}
+0.0 & \text{si } A=\emptyset \text{ y } B=\emptyset\\
+\frac{|A\cap B|}{|A\cup B|} & \text{en otro caso}
+\end{cases}
+$$
 
-**Caso base:** $n = 1$
+### Demostración.
 
-```math
-P_f(\text{List}(a_1)) \rightarrow \text{if } \text{List}(a_1).\text{tail.isEmpty then } \text{List}(a_1).\text{head else } \ldots \rightarrow \text{List}(a_1).\text{head} \rightarrow a_1
-```
+La función utiliza una expresión `match` para evaluar las dos huellas.
 
-Por otro lado, $f(\text{List}(a_1)) = a_1$. Entonces
-$P_f(\text{List}(a_1)) == f(\text{List}(a_1))$.
+Caso 1: ambas huellas están vacías.
 
-**Caso de inducción:** $n = k + 1$, $k \geq 1$. Se debe demostrar:
+La especificación establece que el resultado debe ser `0.0`, evitando una división por cero.
 
-```math
-P_f(\text{List}(b_1, b_2, \ldots, b_k)) == f(\text{List}(b_1, b_2, \ldots, b_k)) \rightarrow P_f(\text{List}(a_1, a_2, \ldots, a_{k+1})) == f(\text{List}(a_1, a_2, \ldots, a_{k+1}))
-```
+Sin embargo, la implementación utiliza `set1.head.isEmpty` y `set2.head.isEmpty`.
 
-Empecemos por calcular qué devuelve $P_f$ usando el modelo de sustitución:
+Esta comprobación presenta un problema porque `head` intenta obtener el primer elemento de la colección. Si una huella está vacía, se produce una excepción.
 
-```math
-P_f(L) \rightarrow \text{if } L.\text{tail.isEmpty then } L.\text{head else math.max}(P_f(L.\text{tail}), L.\text{head})
-```
+Además, comprobar si el primer elemento está vacío no equivale a comprobar si toda la huella está vacía.
 
-```math
-\rightarrow \text{math.max}(P_f(\text{List}(a_2, \ldots, a_{k+1})), a_1)
-```
+Por lo tanto, este caso no está correctamente implementado.
 
-Sea $b = P_f(\text{List}(a_2, \ldots, a_{k+1}))$; por la hipótesis de
-inducción, $b = f(\text{List}(a_2, \ldots, a_{k+1}))$. Hay dos posibilidades:
+Caso 2: las huellas no están vacías.
 
-- Si $\text{math.max}(b, a_1) = b$, entonces $b \geq a_1$ y
- $b == f(\text{List}(a_1, a_2, \ldots, a_{k+1}))$.
-- Si $\text{math.max}(b, a_1) = a_1$, entonces $a_1 \geq b$ y
- $a_1 == f(\text{List}(a_1, a_2, \ldots, a_{k+1}))$.
+La función realiza las siguientes operaciones:
 
-Por lo tanto, $P_f(L) == f(L)$.
+* Calcula `set1 intersect set2`, obteniendo los elementos que aparecen en ambas huellas.
+* Calcula `set1 union set2`, obteniendo los elementos de ambas huellas sin repetirlos.
+* Obtiene el tamaño de la intersección y lo convierte a `Double`.
+* Divide ese resultado entre el tamaño de la unión.
 
-Concluimos por inducción que:
+Cuando la unión no está vacía, el resultado coincide con la definición del índice de Jaccard.
 
-```math
-\forall n \in \mathbb{N} \setminus \{0\} : P_f(\text{List}(a_1, a_2, \ldots, a_n)) == f(\text{List}(a_1, a_2, \ldots, a_n))
-```
+Para cumplir completamente la especificación, la comprobación del primer caso debe realizarse con `set1.isEmpty && set2.isEmpty`.
 
-## 2. Argumentar la corrección de programas iterativos
+## Punto 2.7: `parejas( )`
 
-Para argumentar la corrección de programas iterativos, se debe formalizar cómo
-es la iteración. Esto implica definir:
+La función genera todas las parejas de índices `(i,j)` donde `i` es menor que `j`.
 
-- Cómo se representa un estado de la iteración, $s$.
-- Cuál es el estado inicial, $s_0$.
-- Cuál es el estado final (o cómo se reconoce que un estado es final): $s_f$.
-- Qué condición (o predicado) cumple todo estado: $\text{Inv}(s)$ (invariante
-  de la iteración).
-- El mecanismo para pasar de un estado al siguiente: $\text{transformar}(s)$.
-  Si $s_i$ es el estado $i$, entonces $\text{transformar}(s_i) = s_{i+1}$.
+### Especificación:
 
-Un programa iterativo tiene la siguiente forma:
+Para un entero `n` no negativo, se define el conjunto de parejas:
 
-```scala
-def Pf(a: A): B = { // Pf recibe a de tipo A, y devuelve f(a) de tipo B
-  def Pf_iter(s: Estado): B =
-    if (esFinal(s)) respuesta(s) else Pf_iter(transformar(s))
-  Pf_iter(s0)
-}
-```
+$$
+P(n)=\{(i,j)\mid 0\leq i<j<n\}
+$$
 
-Demostración de corrección:
+La cantidad de parejas debe ser:
 
-- $\text{Inv}(s_0)$: el estado inicial cumple la condición invariante.
-- Si $(s_i \neq s_f \land \text{Inv}(s_i)) \rightarrow \text{Inv}(\text{transformar}(s_i))$:
-  el nuevo estado cumple la condición invariante si el estado anterior la
-  cumplía.
-- De lo anterior se concluye $\text{Inv}(s_f)$, es decir, el estado final
-  cumple la condición invariante. Luego,
-  $\text{Inv}(s_f) \rightarrow \text{respuesta}(s_f) == f(a)$.
-- Finalmente, demostrar que siempre se llega al estado final $s_f$. Esto
-  implica que
-  $P_f(a) == \text{iter}(s_0) == \text{respuesta}(s_f) == f(a)$.
+$$
+|P(n)|=\frac{n(n-1)}{2}
+$$
 
-### Ejemplo: factorial iterativo
+### Demostración.
 
-Considere el siguiente programa iterativo en Scala para calcular la función
-factorial:
+La función construye primero un vector con los índices desde `0` hasta `n-1`.
+
+Después recorre cada índice `i` del vector.
+
+Para cada índice `i`, utiliza `dropWhile(_ != i)` para eliminar los elementos anteriores y llegar hasta el índice actual. Luego utiliza `drop(1)` para eliminar el propio índice y obtener solamente los índices posteriores.
+
+La condición `if i < j` garantiza que todas las parejas cumplan la condición establecida en la especificación.
+
+* Cada pareja generada contiene dos índices válidos.
+* El primer índice siempre es menor que el segundo.
+* Ninguna pareja se repite.
+* Todas las combinaciones posibles se generan.
+
+La cantidad de parejas corresponde a:
+
+$$
+(n-1)+(n-2)+\cdots+1
+$$
+
+Por lo tanto:
+
+$$
+|P(n)|=\frac{n(n-1)}{2}
+$$
+
+Para `n = 0` o `n = 1`, no existen parejas posibles y la función devuelve un vector vacío.
+
+En consecuencia, `parejas` genera correctamente todas las parejas de índices que cumplen la especificación.
+
+## Punto 2.9: `indiceInvertido( )`
+
+La función `indiceInvertido` construye un mapa que relaciona cada fragmento con los índices de los documentos en los que aparece.
+
+### Especificación:
+
+Sea `hs` un vector de huellas. El índice invertido debe cumplir que, para cada fragmento `f`:
+
+$$
+I(f)=\{i \mid 0 \leq i < hs.size
+\land f \in hs(i)\}
+$$
+
+Es decir, el conjunto asociado a un fragmento contiene exactamente los índices de las huellas que incluyen ese fragmento.
+
+### Demostración.
+
+La función comienza utilizando `zipWithIndex`, que asocia cada huella con su posición original en el vector.
+
+Después utiliza `foldLeft` para recorrer todas las parejas formadas por una huella y su índice. Para cada una, realiza otro `foldLeft` que recorre los fragmentos de esa huella.
+
+Para cada fragmento se ejecuta:
 
 ```scala
-def Pf(n: Int): Int = { // Pf recibe n de tipo Int, y devuelve n! de tipo Int
-  def Pf_iter(i: Int, n: Int, ac: Int): Int =
-    if (i > n) ac else Pf_iter(i + 1, n, i * ac)
-  Pf_iter(1, n, 1)
-}
+mapa.updated(
+  fragmento,
+  mapa.getOrElse(fragmento, Set.empty[Int]) + i
+)
 ```
 
-Este programa implementa el siguiente proceso iterativo:
+Esta operación obtiene el conjunto de índices asociado al fragmento. Si todavía no existe, utiliza un conjunto vacío. Después agrega el índice actual y actualiza el mapa.
 
-- Un estado $s = (i, n, ac)$.
-- El estado inicial es $s_0 = (1, n, 1)$.
-- $(i, n, ac)$ es final si $i > n$, o lo que es lo mismo, si $i = n + 1$.
-- La invariante de ciclo es
-  $\text{Inv}(i, n, ac) \equiv i \leq n + 1 \land ac = (i-1)!$.
-  La invariante de ciclo es una relación que SIEMPRE se cumple en el ciclo.
-- $\text{transformar}((i, n, ac)) = (i+1, n, i \ast ac)$.
+**Caso inicial:**
 
-Ahora, demostramos los puntos mencionados:
+El mapa comienza vacío. Por tanto, no contiene índices incorrectos y satisface la especificación para los fragmentos que todavía no han sido procesados.
 
-**1.** $\text{Inv}(s_0)$: el estado inicial cumple la condición invariante.
+**Paso inductivo:**
 
-```math
-s_0 = (1, n, 1) \implies 1 \leq n + 1 \land 1 = 0!
-```
+Suponiendo que el mapa contiene correctamente los índices de todos los fragmentos procesados, al procesar una nueva huella se agrega su índice a cada uno de sus fragmentos.
 
-**2.** La invariante se mantiene con la transformación de estados,
-$(s_i \neq s_f \land \text{Inv}(s_i)) \rightarrow \text{Inv}(\text{transformar}(s_i))$:
+Como las huellas son conjuntos, cada fragmento se procesa una sola vez dentro de cada documento. Además, los índices se obtienen de `zipWithIndex`, por lo que corresponden a las posiciones originales.
 
-1. Primer cambio, $i = i + 1$, lo que implica $ac = ((i+1) - 1)! = i!$.
-2. Segundo cambio, $ac = i \ast ac$, entonces $ac = (i - 1)! \ast i = i!$.
-3. Como se puede ver en ambos cambios indicados en la transformación, la
-   invariante se mantiene.
+Por tanto, el mapa mantiene la propiedad durante todo el recorrido.
 
-**3.** $\text{Inv}(s_f) \rightarrow \text{respuesta}(s_f) == f(a)$
+Al finalizar, contiene para cada fragmento exactamente los documentos en los que aparece.
 
-```math
-(n + 1 \leq n + 1) \land ac = ((n+1)-1)! \rightarrow ac == n!
-```
+## Punto 2.10: `parejasCandidatas( )`
 
-**4.** En cada paso, la componente $i$ del estado incrementa, acercándose a $n+1$.
-Después de $n$ iteraciones, se alcanza $n+1$.
+La función `parejasCandidatas` obtiene todas las parejas de documentos que comparten al menos un fragmento.
 
-Esto implica que $P_f(n) == \text{iter}(1, n, 1) == n!$
+### Especificación:
 
-### Ejemplo: el máximo de una lista
+Sea `idx` el índice invertido. El resultado debe contener exactamente las parejas de índices distintos que aparecen juntos en alguno de los conjuntos del índice.
 
-Se desea calcular el máximo de una lista de enteros positivos, no vacía. Sea
-$f : \text{List}[\mathbb{N}] \to \mathbb{N}$ la función que calcula ese valor.
-Y sea $P_f$ el siguiente programa en Scala:
+$$
+P=\bigcup_{f \in idx.keys}
+\{(i,j)\mid i<j,\ i\in idx(f),\ j\in idx(f)\}
+$$
 
-```scala
-def maxIt(l: List[Int]): Int = {
-  def maxAux(max: Int, l: List[Int]): Int = {
-    if (l.isEmpty) max
-    else maxAux(math.max(max, l.head), l.tail)
-  }
-  maxAux(l.head, l.tail)
-}
-```
+Además, cada pareja debe aparecer una sola vez y el vector debe estar ordenado.
 
-Este programa implementa el siguiente proceso iterativo:
+### Demostración.
 
-- Un estado $s = (max, l)$ donde $l = \text{List}(a_i, a_{i+1}, \ldots, a_k)$
-  es una cola de $L$.
-- El estado inicial es
-  $s_0 = (L.\text{head}, L.\text{tail}) = (a_1, \text{List}(a_2, \ldots, a_k))$.
-- $s = (max, l)$ es final si $l$ es vacía.
-- $\text{Inv}(max, l) \equiv l = \text{List}(a_i, a_{i+1}, \ldots, a_k) \land max = f(\text{List}(a_1, a_2, \ldots, a_{i-1}))$.
-- $\text{transformar}((max, l)) = (nmax, l.\text{tail})$ donde $nmax = max$ si
-  $max \geq l.\text{head}$, y $nmax = l.\text{head}$ si no.
+La función recorre los valores del índice invertido mediante `idx.values`.
 
-Demostración de los puntos:
+Cada valor es un conjunto de índices de documentos que comparten un fragmento.
 
-**1.** $\text{Inv}(s_0)$: el estado inicial cumple la condición invariante.
+Primero convierte el conjunto en un vector y lo ordena. Después utiliza `combinations(2)` para generar todas las combinaciones posibles de dos índices diferentes.
 
-```math
-s_0 = (a_1, \text{List}(a_2, \ldots, a_k)) \implies a_1 = f(\text{List}(a_1))
-```
+Como los índices están ordenados, cada combinación se obtiene en el orden correspondiente y se transforma en una pareja `(par(0), par(1))`.
 
-**2.** $(s_i \neq s_f \land \text{Inv}(s_i)) \rightarrow \text{Inv}(\text{transformar}(s_i))$
+**Cobertura de las parejas:**
 
-```math
-\neg\, l.\text{isEmpty} \land l = \text{List}(a_i, a_{i+1}, \ldots, a_k) \land max = f(\text{List}(a_1, a_2, \ldots, a_{i-1}))
-```
+Si dos documentos comparten un fragmento, sus índices pertenecen al mismo conjunto del índice invertido. Por tanto, `combinations(2)` genera la pareja correspondiente.
 
-```math
-\rightarrow l.\text{tail} = \text{List}(a_{i+1}, \ldots, a_k) \land nmax = f(\text{List}(a_1, \ldots, a_i))
-```
+**Ausencia de parejas inválidas:**
 
-**3.** $\text{Inv}(s_f) \rightarrow \text{respuesta}(s_f) == f(a)$
+Cada pareja generada proviene de un mismo conjunto del índice invertido. Por tanto, sus dos documentos comparten al menos un fragmento.
 
-```math
-\text{Inv}((max, \text{List}())) \rightarrow max = f(\text{List}(a_1, \ldots, a_k))
-```
+**Ausencia de duplicados:**
 
-**4.** En cada paso, la lista $l$ se reduce, acercándose a ser vacía. Después de
-$k$ iteraciones, $l = \text{List}()$.
+Una misma pareja puede generarse al recorrer distintos fragmentos compartidos. La operación `distinct` elimina esas repeticiones.
 
-Esto implica que $P_f(L) == \text{maxAux}(L.\text{head}, L.\text{tail}) == f(L)$
+Finalmente, `sorted` ordena las parejas del resultado.
+
+Por tanto, la función devuelve todas las parejas candidatas, sin duplicados y ordenadas.
+
+## Punto 2.12: `detectarDirecto( )` y `detectarConIndice( )`
+
+## Corrección de `detectarConIndice( )`
+
+La función `detectarConIndice` coordina las funciones anteriores para obtener las mediciones de similitud entre documentos candidatos.
+
+### Especificación:
+
+Sea `c` un corpus, `k` el tamaño de los fragmentos, `umbral` el valor mínimo de similitud y `p` el parámetro utilizado por el ranking.
+
+La función debe realizar la siguiente composición:
+
+$$
+hs=huellas(c,k)
+$$
+
+$$
+idx=indiceInvertido(hs)
+$$
+
+$$
+cand=parejasCandidatas(idx)
+$$
+
+$$
+ms=similitudes(hs,cand)
+$$
+
+$$
+resultado=ranking(ms,umbral,p)
+$$
+
+### Demostración.
+
+La función ejecuta las operaciones en un orden secuencial.
+
+**Primer paso:**
+
+Calcula las huellas del corpus mediante `huellas(c,k)`. Cada posición del vector resultante corresponde al documento que ocupa esa misma posición en el corpus.
+
+**Segundo paso:**
+
+Construye el índice invertido con `indiceInvertido(hs)`. Este índice permite localizar los documentos que comparten fragmentos.
+
+**Tercer paso:**
+
+Obtiene las parejas candidatas mediante `parejasCandidatas(idx)`. Estas parejas corresponden a documentos que comparten al menos un fragmento.
+
+**Cuarto paso:**
+
+Calcula las similitudes de las parejas candidatas mediante `similitudes(hs,cand)`.
+
+**Quinto paso:**
+
+Aplica `ranking(ms,umbral,p)` para obtener el resultado final.
+
+Como cada variable recibe el resultado de la operación anterior, la función mantiene la relación entre las huellas, los índices de los documentos, las parejas candidatas y sus mediciones.
+
+Por tanto, la función realiza correctamente la composición del proceso, siempre que `huellas`, `similitudes` y `ranking` cumplan sus respectivas especificaciones.
+
+La corrección de esta última función depende también de la implementación de `similitudes` y `ranking`, que no forman parte del código presentado.

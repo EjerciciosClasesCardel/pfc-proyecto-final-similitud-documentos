@@ -359,5 +359,173 @@ class SimilitudTest extends AnyFunSuite {
   test("parejas [+]: n = 10 da un tamaño de 45 [ 10 (10-1)/2 ]"){
     assert(parejas(10).length == 45)
   }
+  //Pruebas Propias 2.9 2.10 2.12
+  // 2.9 IndiceInvertido
 
+  test("indiceInvertido: registra correctamente fragmentos exclusivos"){
+    val hs: Vector[Huella] = Vector(
+      Set(Vector("a", "b")),
+      Set(Vector("c", "d")),
+      Set(Vector("e","f"))
+    )
+
+    val idx = indiceInvertido(hs)
+
+    assert(idx == Map(
+      Vector("a", "b") -> Set(0),
+      Vector("c", "d") -> Set(1),
+      Vector("e","f") -> Set(2)
+    ))
+  }
+  test("indiceInvertido: un corpus vacío genera un índice vacío"){
+    assert(indiceInvertido(Vector.empty[Huella]).isEmpty)
+  }
+  test("indiceInvertido: un fragmento compartido registra todos sus documentos") {
+    val fragmento = Vector("a","b")
+    val hs: Vector[Huella] = Vector(
+      Set(fragmento),
+      Set(fragmento),
+      Set(fragmento)
+    )
+    assert(indiceInvertido(hs)(fragmento) == Set(0,1,2))
+  }
+  test("indiceInvertido: registra varios fragmentos de una misma huella") {
+    val hs: Vector[Huella] = Vector(
+      Set(Vector("a", "b"),
+        Vector("b", "c"),
+        Vector("c","d"))
+    )
+    val idx = indiceInvertido(hs)
+
+    assert(idx.keySet == Set(
+      Vector("a", "b"),
+      Vector("b", "c"),
+      Vector("c","d")
+    ))
+    assert(idx.values.forall(_== Set(0)))
+  }
+  test("indiceInvertido: conserva las pociociones originales auqnue existan huellas vacías "){
+    val hs: Vector[Huella] = Vector(
+      Set(Vector("a","b")),
+      Set.empty[Fragmento],
+      Set(Vector("c","d"))
+    )
+    val idx = indiceInvertido(hs)
+
+    assert(idx(Vector("a","b")) == Set(0))
+    assert(idx(Vector("c","d")) == Set(2))
+  }
+
+  // Pruebas Propias 2.10 parejasCandidatas
+  test("parejasCandidatas: un indice vacio no genera parejas"){
+    assert(parejasCandidatas(Map.empty[Fragmento,Set[Int]]).isEmpty)
+  }
+  test("parejasCandidatas: Un Fragmento presente en un solo documento no genera parejas"){
+    val idx: Indice = Map(
+      Vector("a","b") -> Set(0)
+    )
+    assert(parejasCandidatas(idx).isEmpty)
+  }
+  test("parejasCandidatas: genera todas las combinaciones de tres documentos"){
+    val idx: Indice = Map(
+      Vector ("a", "b") -> Set(2,0,1)
+    )
+    assert(parejasCandidatas(idx) == Vector(
+      (0,1),
+      (0,2),
+      (1,2)
+    ))
+  }
+  test("parejasCandidatas: elimina parejas repetidas por fragmetos compartidos"){
+    val idx: Indice = Map(
+      Vector("a", "b") -> Set(0, 1),
+      Vector("c", "d") -> Set(0, 1),
+      Vector("e", "f") -> Set(1, 2)
+    )
+    assert(parejasCandidatas(idx) == Vector(
+      (0,1),
+      (1,2)
+    ))
+  }
+  test("parejasCandidatas: ordena las parejas aunque los indices esten desordenados"){
+    val idx: Indice = Map(
+      Vector("a","b") -> Set (3,1),
+      Vector("c","d") -> Set(0,1)
+    )
+    assert(parejasCandidatas(idx) == Vector(
+      (0,1),
+      (1,3)
+    ))
+  }
+  // Pruebas Propias 2.12 DetectarDirecto y detectarConIndice
+  test("detectar propio 1: ambos métodos coinciden con documentos parcialmente similares") {
+    val corpus: Corpus = Vector(
+      ("d1", Vector("sol", "luna", "estrella", "cielo")),
+      ("d2", Vector("sol", "luna", "planeta", "espacio")),
+      ("d3", Vector("rio", "montana", "bosque", "naturaleza"))
+    )
+
+    val directo = detectarDirecto(corpus, 2, 0.1, 5)
+    val indexado = detectarConIndice(corpus, 2, 0.1, 5)
+
+    assert(directo == indexado)
+    assert(directo.nonEmpty)
+  }
+
+  test("detectar propio 2: ambos métodos retornan vacío cuando ningún documento comparte fragmentos") {
+    val corpus: Corpus = Vector(
+      ("d1", Vector("perro", "corre")),
+      ("d2", Vector("gato", "duerme")),
+      ("d3", Vector("ave", "vuela"))
+    )
+
+    assert(detectarDirecto(corpus, 2, 0.1, 5).isEmpty)
+    assert(detectarConIndice(corpus, 2, 0.1, 5).isEmpty)
+  }
+
+  test("detectar propio 3: identifica correctamente documentos idénticos") {
+    val documento: Documento =
+      ("d1", Vector("programacion", "funcional", "scala", "recursion"))
+
+    val corpus: Corpus = Vector(
+      documento,
+      documento,
+      ("d3", Vector("matematicas", "calculo", "integrales"))
+    )
+
+    val directo = detectarDirecto(corpus, 2, 1.0, 5)
+    val indexado = detectarConIndice(corpus, 2, 1.0, 5)
+
+    assert(directo == indexado)
+    assert(directo.length == 1)
+    assert(directo.head == (0, 1, 1.0))
+  }
+
+  test("detectar propio 4: ambos métodos respetan el límite máximo de resultados") {
+    val documento: Documento =
+      ("d1", Vector("a", "b", "c", "d"))
+
+    val corpus: Corpus = Vector(
+      documento,
+      documento,
+      documento,
+      documento
+    )
+
+    val directo = detectarDirecto(corpus, 2, 0.5, 2)
+    val indexado = detectarConIndice(corpus, 2, 0.5, 2)
+
+    assert(directo.length == 2)
+    assert(indexado.length == 2)
+    assert(directo == indexado)
+  }
+
+  test("detectar propio 5: un corpus con menos de dos documentos retorna vacío") {
+    val corpus: Corpus = Vector(
+      ("d1", Vector("programacion", "scala", "funcional"))
+    )
+
+    assert(detectarDirecto(corpus, 2, 0.1, 5).isEmpty)
+    assert(detectarConIndice(corpus, 2, 0.1, 5).isEmpty)
+  }
 }

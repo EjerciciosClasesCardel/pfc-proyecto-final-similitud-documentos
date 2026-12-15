@@ -18,9 +18,14 @@ object SimilitudPar {
 
   /** Resume las dos mitades del corpus en paralelo. */
   def huellasPar(c: Corpus, k: Int): Vector[Huella] = {
-    val (izquierda, derecha) = c.splitAt(c.length/2)
-    val (hi, hd) = parallel(huellas(izquierda, k), huellas(derecha, k))
-    hi ++ hd
+    
+    def getHuellas(x: Corpus, cut: Int): Vector[Huella] = {
+      for (doc <- x) yield huella(doc, cut)
+    }
+
+    val (c1, c2) = c.splitAt(c.size/2)
+    val (h1,h2) = parallel(getHuellas(c1,k),getHuellas(c2,k))
+    h1 ++ h2
   }
 
   /**
@@ -30,12 +35,12 @@ object SimilitudPar {
    */
   def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja],
                      corte: Int): Vector[Medicion] = {
-    if (ps.length <= corte || ps.length <= 1) similitudes(hs,ps)
+    if (ps.length <= corte || ps.length <= 1) similitudes(hs, ps)
     else {
-      val (izquierda, derecha) =ps.splitAt(ps.length/2)
-      val (mi, md) = parallel (
+      val (izquierda, derecha) = ps.splitAt(ps.length / 2)
+      val (mi, md) = parallel(
         similitudesPar(hs, izquierda, corte),
-        similitudesPar (hs, derecha, corte))
+        similitudesPar(hs, derecha, corte))
       mi ++ md
     }
   }
