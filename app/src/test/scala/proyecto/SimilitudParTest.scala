@@ -137,4 +137,41 @@ class SimilitudParTest extends AnyFunSuite {
     assert(detectarDirectoPar(c2, 3, 0.3, 5, 2) == directo)
     assert(detectarConIndicePar(c2, 3, 0.3, 5, 2) == directo)
   }
+
+  // --- Pruebas propias para detectarDirectoPar ---
+  test("detectarDirectoPar propio 1: corpus vacío o de un solo documento produce ranking vacío") {
+    assert(detectarDirectoPar(Vector.empty, 3, 0.2, 5, 2).isEmpty)
+    assert(detectarDirectoPar(Vector(c1(0)), 3, 0.2, 5, 2).isEmpty)
+  }
+
+  test("detectarDirectoPar propio 2: coincide con detectarDirecto para múltiples valores de corte") {
+    val c = corpusFijo(10, 18, 6)
+    val esperado = detectarDirecto(c, 3, 0.15, 10)
+    assert(Vector(1, 2, 4, 16, 100).forall(corte =>
+      detectarDirectoPar(c, 3, 0.15, 10, corte) == esperado))
+  }
+
+  test("detectarDirectoPar propio 3: respeta desempate por índices y tope p ante copias idénticas") {
+    val doc: Documento = ("d", Vector("a", "b", "c", "d"))
+    val cIguales: Corpus = Vector(doc, doc, doc, doc)
+    val res = detectarDirectoPar(cIguales, 2, 0.9, 3, 1)
+    assert(res.map(m => (m._1, m._2)) == Vector((0, 1), (0, 2), (0, 3)))
+  }
+
+  test("detectarDirectoPar propio 4: umbral 1.0 solo incluye documentos con huellas idénticas") {
+    val dA: Documento = ("A", Vector("uno", "dos", "tres", "cuatro"))
+    val dB: Documento = ("B", Vector("uno", "dos", "tres", "cinco"))
+    val dC: Documento = ("C", Vector("uno", "dos", "tres", "cuatro"))
+    val res = detectarDirectoPar(Vector(dA, dB, dC), 2, 1.0, 5, 1)
+    assert(res.length == 1 && res.head._1 == 0 && res.head._2 == 2 && math.abs(res.head._3 - 1.0) < eps)
+  }
+
+  test("detectarDirectoPar propio 5: detecta la pareja copiada en primer lugar") {
+    val base = corpusFijo(6, 30, 12)
+    val copia: Documento = ("copia0", base(0)._2.take(24) ++ Vector("z1", "z2", "z3", "z4", "z5", "z6"))
+    val c = base :+ copia
+    val res = detectarDirectoPar(c, 3, 0.2, 5, 3)
+    assert(res.nonEmpty && res.head._1 == 0 && res.head._2 == 6)
+    assert(res == detectarDirecto(c, 3, 0.2, 5))
+  }
 }
