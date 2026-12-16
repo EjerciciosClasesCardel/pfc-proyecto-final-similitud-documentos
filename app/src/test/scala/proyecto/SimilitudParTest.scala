@@ -126,9 +126,73 @@ class SimilitudParTest extends AnyFunSuite {
     assert(fusionar(i1, Map()) == i1)
   }
 
+  // Pruebas propias - Fusionar( )
+
+  val f1: Fragmento = Vector("a", "b")
+  val f2: Fragmento = Vector("c", "d")
+  val f3: Fragmento = Vector("e", "f")
+
+  val i1: Indice = Map(f1 -> Set(0))
+  val i2: Indice = Map(f1 -> Set(1), f2 -> Set(2))
+  val i3: Indice = Map(f2 -> Set(3))
+  val i4: Indice = Map(f2 -> Set(4,5), f3 -> Set(6))
+
+  test("fusionar [+]: dos indices vacíos dan vacío") {
+    assert(fusionar(Map(), Map()) == Map())
+  }
+
+  test("fusionar [+]: primer indice vacío devuelve el segundo indice") {
+    assert(fusionar(Map(), i1) == i1)
+  }
+
+  test("fusionar [+]: con 2 indices totalmente distintos se conserva todo") {
+    assert(fusionar(i1,i3) == Map(f1 -> Set(0), f2 -> Set(3)) )
+  }
+  
+  test("fusionar [+]: 1 indice con Set(Int, Int) y otro con Set(Int)") {
+    assert(fusionar(i2,i4) == Map(f1 -> Set(1), f2 -> Set(2,4,5), f3 -> Set(6)) )
+  }
+
+  test("fusionar [+]: El orden no cambia el resultado") {
+    assert(fusionar(i1,i2) == fusionar(i2,i1))
+  }
+
   test("indiceInvertidoPar: da lo mismo que la secuencial en los ejemplos") {
     assert(indiceInvertidoPar(huellas(c1, 3)) == indiceInvertido(huellas(c1, 3)))
     assert(indiceInvertidoPar(huellas(c2, 3)) == indiceInvertido(huellas(c2, 3)))
+  }
+
+  // Pruebas propias - indiceInvertidoPar( )
+
+  test("indiceInvertidoPar [+]: Un vector vacío da resultado vacío") {
+    assert(indiceInvertidoPar(Vector.empty[Huella]) == Map())
+  }
+
+  test("indiceInvertidoPar [+]: Con un vector de tamaño impar") {
+    val vectorOdd = huellas(Vector( ("d0", Vector("a","b","c")), ("d1", Vector("c","a","b")), ("d1", Vector("c","b","c")) ), 2)
+    assert(indiceInvertidoPar(vectorOdd) == Map( Vector("a","b") -> Set(0,1), Vector("b","c") -> Set(0,2), Vector("c","a") -> Set(1), Vector("c","b") -> Set(2) ) )
+  }
+  
+  test("indiceInvertidoPar [+]:La mitad derecha tiene sus indices correctos") {
+    val vector2 = huellas(Vector( ("d0", Vector("a","b","c")), ("d1", Vector("c","a","b")) ), 2)
+
+    val ind = indiceInvertidoPar(vector2)
+    assert(ind(Vector("a","b")) == Set(0,1))
+    assert(ind(Vector("c","a")) == Set(1))
+    assert(ind == Map((Vector("a","b")) -> Set(0,1), (Vector("b","c")) -> Set(0), (Vector("c","a")) -> Set(1)))
+  }
+
+  test("indiceInvertidoPar [+]: Con Sets vacíos entre espacios") {
+    val vectorEmp: Vector[Huella] =  Vector(Set(Vector("a", "b"), Vector("b", "c")), Set.empty[Fragmento], Set.empty[Fragmento], Set(Vector("c", "a"), Vector("a", "b")), Set.empty[Fragmento] )
+
+    assert(indiceInvertidoPar(vectorEmp) == Map((Vector("a","b")) -> Set(0,3), (Vector("b","c")) -> Set(0), (Vector("c","a")) -> Set(3)))
+  }
+  
+  test("indiceInvertidoPar [+]: Un fragmento repetido en todos los Sets") {
+    val vector3: Vector[Huella] = Vector( Set(Vector("a","b"),Vector("b")), Set(Vector("a","b"),Vector("c")), Set(Vector("a","b"),Vector("d")), Set(Vector("a","b"),Vector("e")), Set(Vector("a","b"),Vector("f")), Set(Vector("a","b"),Vector("g")))
+    val ind2 = indiceInvertidoPar(vector3)
+    assert(ind2(Vector("a", "b")) == (0 to 5).toSet)
+    assert(ind2 == Map( Vector("a","b") -> (0 to 5).toSet, Vector("b") -> Set(0), Vector("c") -> Set(1), Vector("d") -> Set(2), Vector("e") -> Set(3), Vector("f") -> Set(4), Vector("g") -> Set(5) ))
   }
 
   test("detectar: las cuatro versiones coinciden") {

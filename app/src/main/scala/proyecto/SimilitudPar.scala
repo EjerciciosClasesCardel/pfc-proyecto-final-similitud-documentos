@@ -18,13 +18,8 @@ object SimilitudPar {
 
   /** Resume las dos mitades del corpus en paralelo. */
   def huellasPar(c: Corpus, k: Int): Vector[Huella] = {
-    
-    def getHuellas(x: Corpus, cut: Int): Vector[Huella] = {
-      for (doc <- x) yield huella(doc, cut)
-    }
-
     val (c1, c2) = c.splitAt(c.size/2)
-    val (h1,h2) = parallel(getHuellas(c1,k),getHuellas(c2,k))
+    val (h1,h2) = parallel(huellas(c1,k),huellas(c2,k))
     h1 ++ h2
   }
 
@@ -49,7 +44,12 @@ object SimilitudPar {
    * Une dos índices. Cuando un fragmento está en los dos, el conjunto
    * resultante es la unión de los dos conjuntos de documentos.
    */
-  def fusionar(i1: Indice, i2: Indice): Indice = ???
+  def fusionar(i1: Indice, i2: Indice): Indice = {
+    i2.foldLeft(i1) {
+      case (acc, (fragmento, doc)) => 
+      acc.updated(fragmento, acc.getOrElse(fragmento, Set.empty[Int]) ++ doc)
+    }
+  }
 
   /**
    * Construye el índice de cada mitad en paralelo y los fusiona.
@@ -58,7 +58,19 @@ object SimilitudPar {
    * empieza en cero, así que sus documentos quedan desplazados respecto del
    * corpus completo, y nada en los tipos lo advierte.
    */
-  def indiceInvertidoPar(hs: Vector[Huella]): Indice = ???
+  def indiceInvertidoPar(hs: Vector[Huella]): Indice = {
+    val s = hs.size
+    if (s <= 1) indiceInvertido(hs)
+    else {
+      val (izq, der) = hs.splitAt(s/2)
+      val (i1, i2) = parallel(indiceInvertido(izq), indiceInvertido(der))
+      val fixi2 = i2.map {
+        case (fragmento, doc) => (fragmento, doc.map (_ + s/2)) // Arregla el desplazamiento al añadirle el valor del tamaño/2
+      }
+
+      fusionar(i1, fixi2)
+    }
+  }
 
   /** La solución directa, con las huellas y las comparaciones en paralelo. */
   def detectarDirectoPar(c: Corpus, k: Int, umbral: Double, p: Int,
