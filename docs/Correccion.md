@@ -616,11 +616,49 @@ y los de `huellasPar` y `similitudesPar` están al final de
 | 4. Valores del ejemplo 2 | las 6 parejas, en orden; la `(0,1)` da 0.75, la `(2,3)` da 0.5 y las otras cuatro dan 0.0 |
 | 5. Orden de `ps` | con `ps` desordenado, `(2,3) (0,1) (1,3) (0,3) (1,2)`, las mediciones salen en ese mismo orden |
 
-## 7. Pendiente del equipo
+---
 
-Faltan las secciones de las demás funciones (`huellas`, `jaccard`, `parejas`,
-`similitudes`, `indiceInvertido`, `parejasCandidatas`, `ranking`,
-`detectarDirecto`, `detectarConIndice`, `fusionar`, `indiceInvertidoPar`,
-`detectarDirectoPar` y `detectarConIndicePar`), y la propiedad que pide el
-enunciado: una pareja que no es candidata tiene similitud cero, de donde sale
-que las dos soluciones producen el mismo ranking.
+## 7. `similitudes`, `ranking`, `detectarDirecto` y `detectarDirectoPar` *(Georsuans Sebastián Giraldo)*
+
+### 7.1. Corrección de `similitudes`
+
+**Especificación.** Dados $hs = \langle H_0, \ldots, H_{n-1} \rangle$ y $ps = \langle (i_0, j_0), \ldots, (i_{m-1}, j_{m-1}) \rangle$ con $0 \leq i_r, j_r < n$:
+
+```math
+\text{similitudes}(hs, ps) = \langle\, (i_r, j_r, J(H_{i_r}, H_{j_r})) \;\mid\; 0 \leq r < m \,\rangle
+```
+
+**Demostración.** `ps.map { case (i, j) => (i, j, jaccard(hs(i), hs(j))) }` aplica `Vector.map` con una función pura sobre cada elemento de $ps$. Por definición de `map`, el vector resultante tiene longitud $|ps| = m$ y en cada posición $r \in [0, m)$ contiene $(i_r, j_r, \text{jaccard}(hs(i_r), hs(j_r))) = (i_r, j_r, J(H_{i_r}, H_{j_r}))$. $\square$
+
+### 7.2. Corrección de `ranking`
+
+**Especificación.** Dados un vector de mediciones $ss$, un umbral $\tau \in [0, 1]$ y un tope $p \geq 1$, `ranking(ss, tau, p)` devuelve los primeros $\min(p, |S_\tau|)$ elementos de $S_\tau = \{(i, j, s) \in ss \mid s \geq \tau\}$, ordenados de mayor a menor similitud $s$ y desempatando por menor $(i, j)$.
+
+**Demostración.**
+1. `ss.filter { case (_, _, sim) => sim >= umbral }` retiene exactamente el subconjunto $S_\tau$.
+2. `.sortBy { case (i, j, sim) => (-sim, i, j) }` ordena por orden lexicográfico sobre `Tuple3[Double, Int, Int]`: $-s_1 < -s_2 \iff s_1 > s_2$, y si $s_1 = s_2$ desempata por $i_1 < i_2$, luego $j_1 < j_2$. Sobre parejas $(i, j)$ sin duplicados esto define un orden total estricto único, independiente del orden de entrada.
+3. `.take(p)` toma el prefijo de tamaño $\min(p, |S_\tau|)$. $\square$
+
+### 7.3. Corrección de `detectarDirecto`, propiedad de equivalencia y `detectarDirectoPar`
+
+- **`detectarDirecto`:** compone secuencialmente `huellas(c, k)`, `parejas(c.length)`, `similitudes(hs, ps)` y `ranking(ms, umbral, p)`. Por la corrección de cada componente, evalúa todas las $\binom{n}{2}$ parejas $(i, j)$ con $0 \leq i < j < n$ y entrega el ranking exacto.
+- **Propiedad de equivalencia con el índice invertido ($\tau > 0$):** Si una pareja $(i, j)$ no aparece en `parejasCandidatas(indiceInvertido(hs))`, entonces no existe ningún fragmento $g \in H_k(d_i) \cap H_k(d_j)$, luego $|H_k(d_i) \cap H_k(d_j)| = 0 \implies J(H_k(d_i), H_k(d_j)) = 0$. Para todo umbral $\tau > 0$, ninguna pareja con similitud $0$ supera `filter(sim >= tau)`, y como `sortBy((-sim, i, j))` impone un orden total único, `detectarDirecto(c, k, tau, p) == detectarConIndice(c, k, tau, p)`.
+- **`detectarDirectoPar`:** por las secciones 4 y 5, `huellasPar(c, k) == huellas(c, k)` y `similitudesPar(hs, ps, corte) == similitudes(hs, ps)` para cualquier `corte`. Por transparencia referencial (modelo de sustitución), sustituir ambas funciones en `detectarDirectoPar` produce exactamente el mismo vector de salida que `detectarDirecto`. $\square$
+
+### 7.4. Casos de prueba propios (`similitudes`, `ranking`, `detectarDirecto` y `detectarDirectoPar`)
+
+En `SimilitudTest.scala` se incluyen 5 pruebas propias para `similitudes`, 5 para `ranking` y 5 para `detectarDirecto` (además de 5 de contraste con `detectarConIndice`). En `SimilitudParTest.scala` se incluyen los 5 casos propios de `detectarDirectoPar`:
+
+| Caso (`detectarDirectoPar`) | Qué comprueba |
+|---|---|
+| 1. Corpus vacío o unitario | Con 0 o 1 documento no hay parejas y retorna `Vector()` |
+| 2. Múltiples valores de `corte` | Coincide con `detectarDirecto` para cortes `1, 2, 4, 16, 100` en `corpusFijo(10, 18, 6)` |
+| 3. Desempate y tope `p` | Ante 4 copias idénticas, desempata por `(0,1), (0,2), (0,3)` y trunca a `p = 3` |
+| 4. Umbral estricto `1.0` | Solo conserva documentos con huellas idénticas ($J = 1.0$) |
+| 5. Copia parcial en primer lugar | Ubica la pareja copiada `(0, 6)` en cabeza del ranking y coincide con `detectarDirecto` |
+
+---
+
+## 8. Pendiente por completar
+
+Quedan pendientes las secciones correspondientes a `fusionar`, `indiceInvertidoPar` y `detectarConIndicePar` (junto con sus casos de prueba propios en `SimilitudParTest.scala`) por parte del integrante encargado de dichas funciones.
