@@ -417,3 +417,218 @@ sequenceDiagram
     R-->>D: Vector de mediciones
     D-->>U: Resultado final
 ```
+# Informe de procesos
+
+Fundamentos de Programación Funcional y Concurrente — Proyecto final: detección
+de similitud entre documentos.
+
+Este informe muestra cómo se ejecutan, paso a paso, las funciones del proyecto.
+Cada sección dice quién la escribió. Las secciones de las funciones que no están
+aquí las completa el integrante que las implementó.
+
+## 1. `normalizar`
+
+```scala
+def normalizar(texto: String): Vector[String] = {
+  texto.toLowerCase.map(c => if (c.isLetterOrDigit) c else ' ')
+    .split(' ')
+    .filter(_.nonEmpty)
+    .toVector
+}
+```
+
+`normalizar` no es recursiva: es una tubería de cuatro transformaciones, y cada
+una recibe el resultado de la anterior. La traza con `"El gato, duerme!"` es:
+
+| Paso | Operación | Resultado |
+|---|---|---|
+| 0 | entrada | `"El gato, duerme!"` |
+| 1 | `toLowerCase` | `"el gato, duerme!"` |
+| 2 | `map(c => if (c.isLetterOrDigit) c else ' ')` | `"el gato  duerme "` (la coma y el signo `!` pasan a ser espacios) |
+| 3 | `split(' ')` | `Array("el", "gato", "", "duerme")` (el espacio doble deja una cadena vacía en el medio; la vacía del final la descarta `split`) |
+| 4 | `filter(_.nonEmpty)` | `Array("el", "gato", "duerme")` |
+| 5 | `toVector` | `Vector("el", "gato", "duerme")` |
+
+Dos casos que conviene seguir porque cambian lo que hace `split`:
+
+- `""` produce `Array()` en el paso 3, porque `split` de Scala descarta las
+  cadenas vacías del final y aquí todo lo es. El resultado es `Vector()`.
+- `"...,;!"` produce solo espacios en el paso 2, `split` tampoco devuelve nada y
+  el resultado es `Vector()`.
+
+## 2. `fragmentos` 
+
+```scala
+def fragmentos(ts: Vector[String], k: Int): Vector[Fragmento] = {
+  @scala.annotation.tailrec
+  def aux(resto: Vector[String], acc: Vector[Fragmento]): Vector[Fragmento] = {
+    if (resto.isEmpty || resto.length < k) acc
+    else aux(resto.tail, acc :+ resto.take(k))
+  }
+  aux(ts, Vector())
+}
+```
+
+`aux` lleva dos argumentos:
+
+- `resto`: las palabras que todavía no se han dejado atrás. Se parte de `ts`, y
+  en cada llamada se le quita la primera palabra con `tail`.
+- `acc`: los fragmentos ya recogidos, en el orden en que se recogieron.
+
+**Caso base:** si `resto` tiene menos de `k` palabras, ya no cabe otra ventana
+completa y se devuelve `acc`.
+
+**Caso recursivo:** la ventana que empieza en la primera palabra de `resto` es
+`resto.take(k)`. Se agrega al final de `acc` y se sigue con `resto.tail`.
+
+### Pila de llamados sobre un documento corto
+
+Se usa el documento `d0` del ejemplo 1 del enunciado con `k = 3`:
+`ts = Vector("el", "gato", "duerme", "en", "el", "sofa")`, de 6 palabras. Se
+esperan $6 - 3 + 1 = 4$ fragmentos.
+
+| Llamada | `resto` | Palabras en `resto` | Fragmento que se agrega | Fragmentos en `acc` |
+|---|---|---|---|---|
+| `aux(r0, acc0)` | `el gato duerme en el sofa` | 6 | `[el, gato, duerme]` | 0 → 1 |
+| `aux(r1, acc1)` | `gato duerme en el sofa` | 5 | `[gato, duerme, en]` | 1 → 2 |
+| `aux(r2, acc2)` | `duerme en el sofa` | 4 | `[duerme, en, el]` | 2 → 3 |
+| `aux(r3, acc3)` | `en el sofa` | 3 | `[en, el, sofa]` | 3 → 4 |
+| `aux(r4, acc4)` | `el sofa` | 2 (< 3) | ninguno: caso base | devuelve `acc4`, de 4 |
+
+El resultado tiene los 4 fragmentos esperados, y el primero es
+`Vector("el", "gato", "duerme")`.
+
+```mermaid
+sequenceDiagram
+    participant F as fragmentos(ts, 3)
+    participant A0 as aux(r0, acc0)
+    participant A1 as aux(r1, acc1)
+    participant A2 as aux(r2, acc2)
+    participant A3 as aux(r3, acc3)
+    participant A4 as aux(r4, acc4)
+
+    F->>A0: llamada inicial, resto de 6 palabras
+    A0->>A1: tail call, agrega el gato duerme
+    A1->>A2: tail call, agrega gato duerme en
+    A2->>A3: tail call, agrega duerme en el
+    A3->>A4: tail call, agrega en el sofa
+    A4-->>F: caso base, devuelve acc4 con 4 fragmentos
+```
+
+`aux` está anotada con `@scala.annotation.tailrec`: la llamada recursiva es lo
+último que hace, así que el compilador la convierte en un ciclo y la pila no
+crece. En el diagrama los cuatro `tail call` reutilizan el mismo marco de pila,
+y no quedan cuatro marcos esperando el resultado de la llamada siguiente. Si
+`aux` fuera recursiva normal, quedarían apilados 5 marcos para este documento
+de 6 palabras, y en general uno por cada fragmento más uno.
+
+Otros dos casos para seguir:
+
+- `fragmentos(Vector("a", "b"), 3)`: la primera llamada ya cumple
+  `resto.length < k`, devuelve `Vector()` sin ninguna llamada recursiva.
+- `fragmentos(Vector("a", "b", "c"), 3)`: una llamada agrega `[a, b, c]`, la
+  siguiente tiene `resto = Vector("b", "c")` y termina. Queda
+  `Vector(Vector("a", "b", "c"))`.
+
+## 3. Las expresiones `for` del proyecto
+
+Las funciones de DilanG26 (`normalizar` y `fragmentos`) no usan `for`. Se
+documentan aquí las dos expresiones `for` que hay hoy en `Similitud.scala`, para
+que el informe quede completo. Quien las escribió debe revisar esta sección.
+
+**`huellas`** (un generador y `yield`):
+
+```scala
+for (doc <- c) yield huella(doc, k)
+```
+
+El compilador la traduce a un `map`:
+
+```scala
+c.map(doc => huella(doc, k))
+```
+
+**`parejas`** (dos generadores y un filtro):
+
+```scala
+for {
+  i <- rango
+  j <- rango.dropWhile(_ != i).drop(1)
+  if i < j
+} yield new Pareja(i, j)
+```
+
+Un `for` con dos generadores se traduce a un `flatMap` para el primero y un
+`map` para el último. El filtro `if` se traduce a `withFilter`:
+
+```scala
+rango.flatMap(i =>
+  rango.dropWhile(_ != i).drop(1)
+    .withFilter(j => i < j)
+    .map(j => new Pareja(i, j)))
+```
+
+Con `n = 3`, `rango = Vector(0, 1, 2)`:
+
+| `i` | `rango.dropWhile(_ != i).drop(1)` | Parejas que salen |
+|---|---|---|
+| 0 | `Vector(1, 2)` | `(0,1)`, `(0,2)` |
+| 1 | `Vector(2)` | `(1,2)` |
+| 2 | `Vector()` | ninguna |
+
+El `flatMap` junta las listas en orden y queda
+`Vector((0,1), (0,2), (1,2))`. La condición `i < j` siempre se cumple, porque
+`dropWhile(...).drop(1)` solo deja valores posteriores a `i`.
+
+
+## 5. `similitudesPar`
+
+```scala
+def similitudesPar(hs: Vector[Huella], ps: Vector[Pareja],
+                   corte: Int): Vector[Medicion] = {
+  if (ps.length <= corte || ps.length <= 1) similitudes(hs, ps)
+  else {
+    val (izquierda, derecha) = ps.splitAt(ps.length / 2)
+    val (mi, md) = parallel(
+      similitudesPar(hs, izquierda, corte),
+      similitudesPar(hs, derecha, corte))
+    mi ++ md
+  }
+}
+```
+
+Hay paralelismo de tareas con dividir y vencer: se parte el vector de parejas
+en dos mitades, cada una se calcula en paralelo, y se repite hasta que el
+vector tiene `corte` parejas o menos, momento en el que se resuelve con
+`similitudes` en secuencial.
+
+La condición `ps.length <= 1` evita que la recursión se cuelgue con un `corte`
+cero o negativo: un vector de 0 o 1 parejas no se puede partir en dos mitades
+más pequeñas.
+
+Traza con las 6 parejas del ejemplo 2, `ps = parejas(4)`, y `corte = 2`:
+
+| Llamada | Parejas | ¿`<= corte`? | Qué hace |
+|---|---|---|---|
+| raíz | `(0,1) (0,2) (0,3) (1,2) (1,3) (2,3)` | no (6 > 2) | parte en 3 y 3 |
+| izquierda | `(0,1) (0,2) (0,3)` | no (3 > 2) | parte en 1 y 2 |
+| izquierda-izquierda | `(0,1)` | sí | `similitudes` en secuencial |
+| izquierda-derecha | `(0,2) (0,3)` | sí | `similitudes` en secuencial |
+| derecha | `(1,2) (1,3) (2,3)` | no (3 > 2) | parte en 1 y 2 |
+| derecha-izquierda | `(1,2)` | sí | `similitudes` en secuencial |
+| derecha-derecha | `(1,3) (2,3)` | sí | `similitudes` en secuencial |
+
+```mermaid
+graph TD
+    R["similitudesPar, 6 parejas"] --> L["3 parejas: (0,1) (0,2) (0,3)"]
+    R --> D["3 parejas: (1,2) (1,3) (2,3)"]
+    L --> LL["1 pareja: (0,1)"]
+    L --> LD["2 parejas: (0,2) (0,3)"]
+    D --> DL["1 pareja: (1,2)"]
+    D --> DD["2 parejas: (1,3) (2,3)"]
+```
+
+Las cuatro hojas se calculan con `similitudes` y los resultados se concatenan al
+subir, siempre izquierda antes que derecha. Así el orden final es el de `ps`.
+Un `corte` mayor que 6 haría que la raíz fuera una hoja y no habría
+paralelismo; un `corte` de 1 llevaría el reparto hasta una pareja por tarea.
