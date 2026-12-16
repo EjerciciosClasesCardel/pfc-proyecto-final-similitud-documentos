@@ -632,3 +632,103 @@ Las cuatro hojas se calculan con `similitudes` y los resultados se concatenan al
 subir, siempre izquierda antes que derecha. Así el orden final es el de `ps`.
 Un `corte` mayor que 6 haría que la raíz fuera una hoja y no habría
 paralelismo; un `corte` de 1 llevaría el reparto hasta una pareja por tarea.
+
+---
+
+## 6. `similitudes` *(Georsuans Sebastián Giraldo)*
+
+```scala
+def similitudes(hs: Vector[Huella], ps: Vector[Pareja]): Vector[Medicion] = {
+  ps.map { case (i, j) => (i, j, jaccard(hs(i), hs(j))) }
+}
+```
+
+`similitudes` emplea la función de alto orden `map` sobre el vector de parejas `ps` junto con reconocimiento de patrones `(i, j)`. Transforma declarativamente cada pareja $(i, j)$ en una medición $(i, j, J(hs(i), hs(j)))$, preservando el tamaño y el orden exacto de `ps`.
+
+Traza sobre el Ejemplo 1 del enunciado con $k = 3$ (`ps = Vector((0, 1), (0, 2), (1, 2))`):
+
+| Paso en `map` | Pareja `(i, j)` | Llamado interno | Medición producida |
+|---|---|---|---|
+| Elemento 0 | `(0, 1)` | `jaccard(hs(0), hs(1))` $= 2 / 6$ | `(0, 1, 0.3333333333333333)` |
+| Elemento 1 | `(0, 2)` | `jaccard(hs(0), hs(2))` $= 0 / 7$ | `(0, 2, 0.0)` |
+| Elemento 2 | `(1, 2)` | `jaccard(hs(1), hs(2))` $= 0 / 7$ | `(1, 2, 0.0)` |
+
+```mermaid
+flowchart LR
+    PS["ps: Vector((0,1), (0,2), (1,2))"] --> M["ps.map: desestructura (i, j)"]
+    HS["hs: Vector(h0, h1, h2)"] --> J["jaccard(hs(i), hs(j))"]
+    M --> J
+    J --> OUT["Vector((0,1, 0.333), (0,2, 0.0), (1,2, 0.0))"]
+```
+
+---
+
+## 7. `ranking` *(Georsuans Sebastián Giraldo)*
+
+```scala
+def ranking(ss: Vector[Medicion], umbral: Double, p: Int): Vector[Medicion] = {
+  ss.filter { case (_, _, sim) => sim >= umbral }
+    .sortBy { case (i, j, sim) => (-sim, i, j) }
+    .take(p)
+}
+```
+
+Encadena tres funciones de alto orden sin estado mutable:
+1. `filter`: conserva únicamente las mediciones cuya similitud alcanza `umbral`.
+2. `sortBy`: proyecta cada medición a `(-sim, i, j)`. El signo negativo ordena de mayor a menor similitud, y `(i, j)` desempata lexicográficamente para que el resultado no dependa del orden de llegada.
+3. `take(p)`: trunca el resultado a los primeros `p` elementos.
+
+Traza con `ss = Vector((0, 2, 0.20), (1, 3, 0.75), (0, 1, 0.75), (2, 3, 0.50))`, `umbral = 0.30` y `p = 2`:
+
+| Etapa | Operación | Resultado |
+|---|---|---|
+| 0 | Entrada `ss` | `Vector((0,2, 0.20), (1,3, 0.75), (0,1, 0.75), (2,3, 0.50))` |
+| 1 | `filter(sim >= 0.30)` | `Vector((1,3, 0.75), (0,1, 0.75), (2,3, 0.50))` |
+| 2 | `sortBy((-sim, i, j))` | `Vector((0,1, 0.75), (1,3, 0.75), (2,3, 0.50))` |
+| 3 | `take(2)` | `Vector((0,1, 0.75), (1,3, 0.75))` |
+
+---
+
+## 8. `detectarDirecto` y `detectarDirectoPar` *(Georsuans Sebastián Giraldo)*
+
+```scala
+def detectarDirecto(c: Corpus, k: Int, umbral: Double,
+                    p: Int): Vector[Medicion] = {
+  val hs = huellas(c, k)
+  val ps = parejas(c.length)
+  val ms = similitudes(hs, ps)
+  ranking(ms, umbral, p)
+}
+
+def detectarDirectoPar(c: Corpus, k: Int, umbral: Double, p: Int,
+                       corte: Int): Vector[Medicion] = {
+  val hs = huellasPar(c, k)
+  val ps = parejas(c.length)
+  val ms = similitudesPar(hs, ps, corte)
+  ranking(ms, umbral, p)
+}
+```
+
+- `detectarDirecto` compone secuencialmente las cuatro etapas de la solución exhaustiva (`huellas` $\rightarrow$ `parejas` $\rightarrow$ `similitudes` $\rightarrow$ `ranking`).
+- `detectarDirectoPar` sustituye las dos etapas costosas por sus equivalentes paralelas: `huellasPar` (paralelismo de datos sobre el corpus) y `similitudesPar` (paralelismo de tareas con dividir y vencer hasta `corte` sobre las $n(n-1)/2$ parejas), manteniendo `parejas` y `ranking` en secuencial por su costo despreciable frente a las intersecciones de conjuntos.
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant DP as detectarDirectoPar
+    participant HP as huellasPar
+    participant P as parejas
+    participant SP as similitudesPar
+    participant R as ranking
+
+    U->>DP: detectarDirectoPar(c, k, umbral, p, corte)
+    DP->>HP: huellasPar(c, k) [parallel 2 mitades]
+    HP-->>DP: hs (Vector de Huellas)
+    DP->>P: parejas(c.length)
+    P-->>DP: ps (n(n-1)/2 parejas)
+    DP->>SP: similitudesPar(hs, ps, corte) [divide y vencerás]
+    SP-->>DP: ms (mediciones completas)
+    DP->>R: ranking(ms, umbral, p)
+    R-->>DP: Top p mediciones >= umbral
+    DP-->>U: Resultado final
+```
