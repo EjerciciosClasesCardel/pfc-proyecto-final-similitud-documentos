@@ -166,7 +166,7 @@ rúbrica del informe de procesos.
   herramientas antiplagio, y mira la trazabilidad de los commits.
 - **El proyecto se sustenta.** La nota de sustentación es individual, entre 0 y
   1, y multiplica la nota grupal. No asistir da factor 0.
-- Modificar los archivos de Gradle, los flujos de GitHub, `scalastyle_config.xml`
+- Modificar los archivos de Gradle, los flujos de GitHub, `.scalafix.conf`
   o el paquete `common` para que la entrega parezca funcional tiene rebaja de
   nota.
 
